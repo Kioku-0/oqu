@@ -1510,7 +1510,7 @@ route(/^\/about$/, (view) => {
       <h2>${esc(t("about.team"))}</h2>
       <ul><li><b>Мұхан Надирхалиф</b> — ${esc(t("about.role_muhan"))}</li><li><b>Жоробекова Хадизат</b> — ${esc(t("about.role_khadizat"))}</li></ul>
       <h2>${esc(t("about.new"))}</h2>
-      <ul>${["about.new_trailers", "about.new_feed", "about.new_manga", "about.new_ai", "about.new_news"].map((k) =>
+      <ul>${["about.new_trailers", "about.new_feed", "about.new_manga", "about.new_reader", "about.new_ai", "about.new_news"].map((k) =>
         `<li>${esc(t(k))}</li>`).join("")}</ul>
       <p><a class="btn" href="#/trailers">${icon("play")}${esc(t("media.feed"))}</a> <a class="btn" href="#/news">${icon("chat")}${esc(t("news.title"))}</a></p>
       <h2>${esc(t("about.tech"))}</h2>

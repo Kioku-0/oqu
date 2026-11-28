@@ -656,10 +656,10 @@
   "media.kind_book_hint": "Text or a PDF scan: a reader with bookmarks and formulas.",
   "media.ai_timeout": "AI took longer than 6 minutes, please try again",
   "genre.манга": "Manga",
-  "about.new": "What's new in 2.2",
+  "about.new": "What's new in 2.3",
   "about.new_trailers": "Book trailers: the book opens and its pages turn, each with an animated scene and a spoiler-free caption.",
   "about.new_feed": "The trailer feed — “book TikTok”: scroll down and trailers play by themselves.",
-  "about.new_manga": "Manga and comics: uploaded page by page, a scroll on the shelf, translation over the art in 4 languages.",
+  "about.new_manga": "Manga and comics: upload images or a whole PDF (the site splits it into pages), a scroll on the shelf, translation over the art in 4 languages.",
   "about.new_ai": "Free AI (Google Gemini): translates manga from any language, writes trailer captions and draws their animation.",
   "about.new_news": "News and contests on the home page, a live presentation with a phone remote for the defense.",
   "nav.add_any": "Add a book / manga",
@@ -729,5 +729,6 @@
   "media.ai_redo_hint": "Translate the current page again — if the AI missed a line.",
   "media.prev_chunk": "Previous {n}",
   "media.next_chunk": "Next {n}",
-  "media.chunk_range": "Pages {a}–{b} of {n}"
+  "media.chunk_range": "Pages {a}–{b} of {n}",
+  "about.new_reader": "Manga reader: page by page (tap right or left) or a feed of 5 pages, data saver, bookmarks. “Translate these” translates the 5 pages on screen, “Redo” — if the AI missed something."
 }
