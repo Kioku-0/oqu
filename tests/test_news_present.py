@@ -127,6 +127,16 @@ def test_demo_news_added_once(db, editor):
     assert add_demo_news(db, editor) == 0
 
 
+def test_demo_news_adds_only_missing(db, editor):
+    # После обновления сайта добавляются только новые новости.
+    from app.seed import add_demo_news
+    total = add_demo_news(db, editor)
+    db.execute("DELETE FROM news WHERE title LIKE 'Обновление 2.2%'")
+    db.commit()
+    assert add_demo_news(db, editor) == 1
+    assert service.list_news(db, page_size=50)["total"] == total
+
+
 # --- Пульт презентации -------------------------------------------------------
 def test_present_state_before_start(db):
     s = service.get_present_state(db, now=100.0)

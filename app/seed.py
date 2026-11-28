@@ -707,11 +707,12 @@ def set_staff_password(ask_skip: bool = False) -> None:
 def add_demo_news(db, author) -> int:
     """Демо-новости для главной: марафон, конкурсы, событие, обновления.
 
-    Добавляются, только если новостей ещё нет. ``author`` — редактор или
-    владелец (у него есть право ``news.manage``). Возвращает число новостей.
+    Добавляются только те, которых ещё нет (по заголовку), поэтому
+    команду можно запускать после каждого обновления сайта. ``author`` —
+    редактор или владелец (право ``news.manage``). Возвращает число
+    добавленных новостей.
     """
-    if db.execute("SELECT COUNT(*) FROM news").fetchone()[0]:
-        return 0
+    existing = {r[0] for r in db.execute("SELECT title FROM news")}
 
     def book_link(title: str) -> str:
         row = db.execute("SELECT id FROM books WHERE title = ?",
@@ -752,15 +753,30 @@ def add_demo_news(db, author) -> int:
          "группы выходят в командный квиз.", "#/catalog",
          "сертификат каждому, призёрам книги", "2027-03-01 18:59:59", True,
          0.2),
+        ("update", "Обновление 2.2: трейлеры книг и манга",
+         "У книг появились трейлеры: книга раскрывается, страницы "
+         "листаются, а сцены и подписи может сделать бесплатный ИИ. "
+         "Манга загружается страницами, переводится поверх рисунка на "
+         "4 языка и стоит в шкафу свитком.", "#/trailers", "", None, False,
+         0.1),
+        ("contest", "Конкурс «Сделай трейлер любимой книги»",
+         "Соберите трейлер в редакторе книги — вручную или с помощью ИИ — "
+         "и напишите в комментариях к книге. Лучшие трейлеры попадут на "
+         "главную ленту.", "#/trailers", "книжный сертификат 15 000 ₸",
+         "2026-12-25 18:59:59", False, 0.05),
     ]
+    added = 0
     for kind, title, body, link, prize, ends, pinned, days in items:
+        if title in existing:
+            continue
         nid = service.add_news(db, author, kind=kind, title=title, body=body,
                                link=link, prize=prize, ends_at=ends,
                                pinned=pinned)
         db.execute("UPDATE news SET created_at = ? WHERE id = ?",
                    (ago(days), nid))
+        added += 1
     db.commit()
-    return len(items)
+    return added
 
 
 # Книги, которые удобно показывать на защите: у них трейлер, манга с

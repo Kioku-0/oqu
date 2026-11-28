@@ -1431,11 +1431,17 @@ route(/^\/about$/, (view) => {
       <p class="muted">${esc(t("about.lead"))}</p>
       <h2>${esc(t("about.team"))}</h2>
       <ul><li><b>Мұхан Надирхалиф</b> — ${esc(t("about.role_muhan"))}</li><li><b>Жоробекова Хадизат</b> — ${esc(t("about.role_khadizat"))}</li></ul>
+      <h2>${esc(t("about.new"))}</h2>
+      <ul>${["about.new_trailers", "about.new_feed", "about.new_manga", "about.new_ai", "about.new_news"].map((k) =>
+        `<li>${esc(t(k))}</li>`).join("")}</ul>
+      <p><a class="btn" href="#/trailers">${icon("play")}${esc(t("media.feed"))}</a> <a class="btn" href="#/news">${icon("chat")}${esc(t("news.title"))}</a></p>
       <h2>${esc(t("about.tech"))}</h2>
       <p>${esc(t("about.tech_text"))}</p>
       <p><a class="btn" href="/docs" target="_blank" rel="noopener">${icon("api")}Swagger UI</a> <a class="btn" href="/redoc" target="_blank" rel="noopener">ReDoc</a></p>
       <h2>${esc(t("about.thanks"))}</h2>
       <p>${esc(t("about.thanks_text"))}</p>
-      <p class="small muted">${esc(t("about.version", { v: "2.0.0" }))}</p></article>`;
+      <p class="small muted" id="about-version"></p></article>`;
+    // Номер версии — с сервера, чтобы страница не отставала от обновлений.
+    api("/api/health").then((h) => { $("#about-version").textContent = t("about.version", { v: h.version }); }).catch(() => {});
 });
 })();
