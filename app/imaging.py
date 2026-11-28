@@ -77,9 +77,10 @@ def _pdfium():
     return pypdfium2
 
 
-def pdf_to_pages(data: bytes, max_pages: int
+def pdf_to_pages(data: bytes, max_pages: int, start: int = 0
                  ) -> Iterator[tuple[bytes, int, int]]:
-    """Страницы PDF по одной: ``(jpeg, ширина, высота)``.
+    """Страницы PDF по одной: ``(jpeg, ширина, высота)``, начиная со
+    страницы ``start`` (с нуля), не больше ``max_pages`` штук.
 
     Генератор: страница рисуется, отдаётся и сразу освобождается — так
     большой PDF не занимает всю память маленького сервера."""
@@ -89,7 +90,7 @@ def pdf_to_pages(data: bytes, max_pages: int
     except Exception as exc:  # noqa: BLE001
         raise ValueError("Не удалось открыть PDF") from exc
     try:
-        for i in range(min(len(pdf), max_pages)):
+        for i in range(max(0, start), min(len(pdf), start + max_pages)):
             page = pdf[i]
             try:
                 width = page.get_width() or 1

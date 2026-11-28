@@ -542,6 +542,20 @@ function fitBox(box) {
    ====================================================================== */
 const SCENE_IDS = Object.keys(SCENES);
 
+/** Загрузить мангу одним PDF. Сервер за раз делает до 80 страниц, поэтому
+ *  тот же файл отправляется ещё раз с next_start, пока не кончится.
+ *  onStep(готово, всего) — для надписи о прогрессе. */
+async function uploadMangaPdf(bookId, file, onStep = () => {}) {
+    let start = 1, res;
+    do {
+        const fd = new FormData(); fd.append("file", file);
+        res = await api(`/api/books/${bookId}/pages/pdf?start=${start}`, { method: "POST", form: fd });
+        onStep(res.total - res.left, res.total);
+        start = res.next_start;
+    } while (start);
+    return res;
+}
+
 function editorHtml(book) {
     const head = (n, ic, title, hint) => `<header class="ed-step-head"><span class="ed-num ok">${n}</span>
         <div><h2>${icon(ic)} ${esc(t(title))}</h2><p class="muted small">${esc(t(hint))}</p></div></header>`;
@@ -658,9 +672,10 @@ async function bindEditor(book) {
         const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
         if (pdf) {
             $("#mg-up-name").textContent = t("media.pdf_converting");
-            const fd = new FormData(); fd.append("file", pdf);
-            try { toast((await api(`/api/books/${book.id}/pages/pdf`, { method: "POST", form: fd })).detail, "ok"); }
-            catch (err) { toastError(err); }
+            try {
+                const res = await uploadMangaPdf(book.id, pdf, (k, n) => { $("#mg-up-name").textContent = t("media.pdf_progress", { k, n }); thumbs(); });
+                toast(t("media.pdf_done", { n: res.total }), "ok");
+            } catch (err) { toastError(err); }
             $("#mg-up-name").textContent = t("media.pages_drop");
             thumbs();
             return;
@@ -680,5 +695,5 @@ async function bindEditor(book) {
     });
 }
 
-Oqu.media = { TrailerPlayer, openTrailer, bookPageHooks, openingAnimation, mangaReader, editorHtml, bindEditor, sceneSvg, SCENES };
+Oqu.media = { uploadMangaPdf, TrailerPlayer, openTrailer, bookPageHooks, openingAnimation, mangaReader, editorHtml, bindEditor, sceneSvg, SCENES };
 })();

@@ -688,7 +688,7 @@
   "media.pages_drop": "Drop the pages or a PDF here",
   "media.pages_formats": "JPG, PNG, WebP images (up to 8 MB each) or one PDF up to 40 MB — every PDF page becomes an image, so translation works.",
   "media.pdf_chosen": "PDF: {name} ({mb} MB)",
-  "media.pdf_after": "After publishing, the server turns every PDF page into an image (up to 80 pages at a time).",
+  "media.pdf_after": "After publishing, the server turns every PDF page into an image (80 pages at a time, up to 600 in total).",
   "media.pdf_converting": "Turning the PDF into pages…",
   "media.mode": "Reading mode",
   "media.mode_page": "Page by page",
@@ -702,5 +702,7 @@
   "media.prev": "Back",
   "media.next": "Next",
   "media.page_tip": "Tap the right half of the page for next, the left half for back. The ← → keys work too.",
-  "media.more": "Show {n} more pages"
+  "media.more": "Show {n} more pages",
+  "media.pdf_progress": "PDF: {k} of {n} pages done…",
+  "media.pdf_done": "Pages added from the PDF: {n}"
 }

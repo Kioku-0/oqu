@@ -186,6 +186,8 @@ def test_pdf_becomes_pages():
     jpeg, width, height = pages[0]
     assert jpeg.startswith(b"\xff\xd8") and width == imaging.PAGE_WIDTH
     assert height == 1800          # пропорции страницы сохранены
+    # Продолжение с третьей страницы (большой PDF загружается порциями).
+    assert len(list(imaging.pdf_to_pages(data, max_pages=80, start=2))) == 1
     with pytest.raises(ValueError):
         imaging.pdf_page_count(b"%PDF-broken")
 

@@ -1164,6 +1164,9 @@ async def upload_manga_page(book_id: int, request: Request,
                   "картинкой (для перевода)")
 def upload_manga_pdf(book_id: int, request: Request,
                      file: UploadFile = File(...),
+                     start: int = Query(1, ge=1, description=(
+                         "С какой страницы PDF продолжить (большой PDF "
+                         "загружается порциями по 80 страниц)")),
                      user: sqlite3.Row = Depends(require_user),
                      db: sqlite3.Connection = Depends(get_db)):
     book = service.get_book(db, book_id)
@@ -1180,7 +1183,7 @@ def upload_manga_pdf(book_id: int, request: Request,
         total = imaging.pdf_page_count(data)
         added = 0
         for jpeg, width, height in imaging.pdf_to_pages(
-                data, MAX_PDF_PAGES_PER_UPLOAD):
+                data, MAX_PDF_PAGES_PER_UPLOAD, start - 1):
             _store_manga_page(db, user, book_id, jpeg, ".jpg", width, height)
             added += 1
     except imaging.ImagingUnavailableError:
@@ -1191,11 +1194,12 @@ def upload_manga_pdf(book_id: int, request: Request,
         raise service.ValidationError(str(exc)) from None
     audit(db, request, user["id"], "manga_pdf",
           f"#{book_id}: {added} стр. из PDF")
-    skipped = max(0, total - added)
-    return {"added": added, "total": total, "skipped": skipped,
-            "detail": f"Добавлено страниц: {added}" + (
-                f". Ещё {skipped} не поместились: загрузите их отдельным "
-                "PDF" if skipped else "")}
+    done = start - 1 + added
+    left = max(0, total - done)
+    # Интерфейс сам отправит тот же PDF ещё раз с next_start.
+    return {"added": added, "total": total, "left": left,
+            "next_start": done + 1 if left else None,
+            "detail": f"Страницы {start}–{done} из {total} добавлены"}
 
 
 @app.delete("/api/manga/pages/{page_id}", response_model=schemas.Message,

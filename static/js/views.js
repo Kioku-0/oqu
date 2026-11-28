@@ -1459,9 +1459,8 @@ async function bookEditor(view, book, kindParam = null) {
             }
             if (isNew && data.kind === "manga" && newPdf) {
                 btn.textContent = t("media.pdf_converting");
-                const fd = new FormData(); fd.append("file", newPdf);
-                const res = await api(`/api/books/${saved.id}/pages/pdf`, { method: "POST", form: fd });
-                toast(res.detail, "ok");
+                const res = await Oqu.media.uploadMangaPdf(saved.id, newPdf, (k, n) => { btn.textContent = t("media.pdf_progress", { k, n }); });
+                toast(t("media.pdf_done", { n: res.total }), "ok");
             }
             toast(t(isNew ? "editor.created" : "common.saved"), "ok");
             // Манга без страниц — в редактор (догрузить), иначе на её страницу.
