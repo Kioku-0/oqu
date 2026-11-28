@@ -716,5 +716,15 @@
   "media.chunk_set": "Now {n} pages at a time",
   "media.mark_note_ph": "Note (optional)",
   "media.mark_add": "Bookmark page {n}",
-  "media.mark_added": "Page {n} bookmarked"
+  "media.mark_added": "Page {n} bookmarked",
+  "media.ai_visible": "Translate these",
+  "media.ai_visible_n": "Translate these ({n})",
+  "media.ai_visible_done": "These are done",
+  "media.ai_visible_hint": "Only the pages on screen now. Scroll further and press again.",
+  "media.ai_all": "Translate all",
+  "media.ai_all_hint": "All untranslated pages, starting from the current one.",
+  "media.ai_all_q": "Translate {n} pages?",
+  "media.ai_all_text": "This takes a few minutes and uses part of the free daily AI limit. You can translate as you read with “Translate these”.",
+  "media.ai_redo": "Redo",
+  "media.ai_redo_hint": "Translate the current page again — if the AI missed a line."
 }

@@ -327,6 +327,8 @@ class TrailerOut(BaseModel):
 
 class TranslateIn(BaseModel):
     lang: str = Field(..., pattern="^(ru|kk|ky|en)$", examples=["ru"])
+    # Перевести заново, даже если перевод уже есть (ИИ что-то пропустил).
+    force: bool = False
 
 
 class TranslationBox(BaseModel):

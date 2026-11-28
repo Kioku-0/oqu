@@ -337,7 +337,11 @@ async function mangaReader(view, b, params) {
         <button class="icon-btn" id="mg-marks" title="${esc(t("reader.bookmarks"))}" aria-label="${esc(t("reader.bookmarks"))}">${icon("bookmark")}</button>
         <label class="mg-lang">${icon("translate")}<select class="select" id="mg-lang" aria-label="${esc(t("media.translation"))}">
           <option value="orig">${esc(t("media.original"))}</option>${TR_LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${esc(t("lang." + l))}</option>`).join("")}</select></label>
-        <button class="btn sm" id="mg-ai" hidden>${icon("spark")}<span>${esc(t("media.ai_translate"))}</span></button>
+        <span class="mg-ai-group" id="mg-ai-group" hidden>
+          <button class="btn sm primary" id="mg-ai" title="${esc(t("media.ai_visible_hint"))}">${icon("spark")}<span>${esc(t("media.ai_visible"))}</span></button>
+          <button class="btn sm" id="mg-ai-all" title="${esc(t("media.ai_all_hint"))}">${esc(t("media.ai_all"))}</button>
+          <button class="btn sm ghost" id="mg-ai-redo" title="${esc(t("media.ai_redo_hint"))}">↻ <span>${esc(t("media.ai_redo"))}</span></button>
+        </span>
         <div class="reader-progress" id="mg-progress"></div>
       </div>
       <div class="mg-note small muted" id="mg-note"></div>
@@ -363,13 +367,26 @@ async function mangaReader(view, b, params) {
             $(".mg-layer", fig).innerHTML = sel === "orig" ? "" : boxesHtml(translations[fig.dataset.pid]);
         });
         requestAnimationFrame(fitAll);
+        setTimeout(fitAll, 120);     // на случай, если вкладка не рисует кадры
         const missing = sel === "orig" ? 0 : pages.filter((p) => !translations[p.id]).length;
-        const btn = $("#mg-ai");
-        btn.hidden = !missing;
-        btn.disabled = !aiOn || !u;
+        const visibleMissing = sel === "orig" ? 0 : visiblePages().filter((p) => !translations[p.id]).length;
+        $("#mg-ai-group").hidden = sel === "orig";
+        if (!busy) {
+            $("#mg-ai").disabled = !aiOn || !u || !visibleMissing;
+            $("#mg-ai-all").disabled = !aiOn || !u || !missing;
+            $("#mg-ai-redo").disabled = !aiOn || !u;
+            $("span", $("#mg-ai")).textContent = visibleMissing ? t("media.ai_visible_n", { n: visibleMissing }) : t("media.ai_visible_done");
+        }
         $("#mg-note").textContent = sel === "orig" ? t("media.orig_hint")
             : missing ? (aiOn ? t("media.missing_ai", { n: missing }) : t("media.missing_noai", { n: missing })) : t("media.tr_ready");
     }
+    // Страницы, которые сейчас на экране: в режиме «По странице» — одна,
+    // в ленте — загруженная порция (например, 5 штук).
+    function visiblePages() {
+        return mode === "page" ? [byIdx(current)].filter(Boolean)
+            : $$(".mg-page", body).map((f) => pages.find((p) => p.id === Number(f.dataset.pid))).filter(Boolean);
+    }
+    let busy = false;
 
     // Прогресс и сохранение места.
     const saveProgress = Oqu.debounce(() => {
@@ -570,22 +587,24 @@ async function mangaReader(view, b, params) {
     }
     $("#mg-lang").value = store.get("manga.view", "tr") === "orig" ? "orig" : lang;
     $("#mg-lang").addEventListener("change", () => { store.set("manga.view", $("#mg-lang").value === "orig" ? "orig" : "tr"); loadLang(); });
-    $("#mg-ai").addEventListener("click", async () => {
-        if (!Oqu.requireLogin()) return;
-        const btn = $("#mg-ai");
-        btn.disabled = true;
-        // Сначала страница, которую человек читает сейчас, потом остальные.
-        const todo = pages.filter((p) => !translations[p.id]).sort((a, c) => (a.idx === current ? -1 : c.idx === current ? 1 : a.idx - c.idx));
+    /** Перевести список страниц по одной (force — заново, даже если перевод
+     *  уже есть). Надпись о ходе работы — на нажатой кнопке. */
+    async function translatePages(todo, btn, force = false) {
+        if (!Oqu.requireLogin() || !todo.length || busy) return;
+        busy = true;
+        const label = btn.innerHTML;
+        $$("#mg-ai-group button").forEach((x) => { x.disabled = true; });
+        const say = (text) => { btn.innerHTML = `${icon("spark")}<span>${esc(text)}</span>`; };
         let k = 0;
         for (const p of todo) {
             k += 1;
-            $("span", btn).textContent = t("media.translating", { k, n: todo.length });
+            say(t("media.translating", { k, n: todo.length }));
             const fig = $(`.mg-page[data-pid="${p.id}"]`, body);
             fig?.classList.add("mg-busy");
             let tries = 0, failed = false;
             while (true) {
                 try {
-                    translations[p.id] = await api(`/api/manga/pages/${p.id}/translate`, { method: "POST", body: { lang } });
+                    translations[p.id] = await api(`/api/manga/pages/${p.id}/translate`, { method: "POST", body: { lang, force } });
                     paint();
                     break;
                 } catch (e) {
@@ -594,7 +613,7 @@ async function mangaReader(view, b, params) {
                     const wait = e.status === 429 ? Number(e.data.retry_after) || 0 : 0;
                     if (wait > 0 && wait <= 90 && tries++ < 5) {
                         for (let s = wait; s > 0; s--) {
-                            $("span", btn).textContent = t("media.ai_pause", { s, k, n: todo.length });
+                            say(t("media.ai_pause", { s, k, n: todo.length }));
                             await new Promise((r) => setTimeout(r, 1000));
                         }
                         continue;
@@ -602,12 +621,27 @@ async function mangaReader(view, b, params) {
                     toastError(e); failed = true; break;
                 }
             }
-            if (failed) { fig?.classList.remove("mg-busy"); break; }
             $(`.mg-page[data-pid="${p.id}"]`, body)?.classList.remove("mg-busy");
+            if (failed) break;
         }
-        $("span", btn).textContent = t("media.ai_translate");
+        busy = false;
+        btn.innerHTML = label;
         paint();
+    }
+    // «Перевести эти» — только то, что сейчас на экране (одна страница или
+    // загруженная порция ленты). Листаете дальше — нажимаете снова.
+    $("#mg-ai").addEventListener("click", () =>
+        translatePages(visiblePages().filter((p) => !translations[p.id]), $("#mg-ai")));
+    // «Перевести всё» — все страницы без перевода, начиная с текущей.
+    $("#mg-ai-all").addEventListener("click", async () => {
+        const todo = pages.filter((p) => !translations[p.id]);
+        const ordered = [...todo.filter((p) => p.idx >= current), ...todo.filter((p) => p.idx < current)];
+        if (ordered.length > 20 && !await confirmDialog({ title: t("media.ai_all_q", { n: ordered.length }), text: t("media.ai_all_text"), ok: t("media.ai_all") })) return;
+        translatePages(ordered, $("#mg-ai-all"));
     });
+    // «Заново» — текущая страница ещё раз (если ИИ пропустил реплику).
+    $("#mg-ai-redo").addEventListener("click", () =>
+        translatePages([byIdx(current)].filter(Boolean), $("#mg-ai-redo"), true));
     window.addEventListener("resize", fitAll);
     applyMode();
     await loadLang();

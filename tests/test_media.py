@@ -347,6 +347,22 @@ def test_gemini_gets_response_schema(monkeypatch):
     assert config["responseSchema"]["properties"]["boxes"]["type"] == "ARRAY"
 
 
+def test_translate_prompt_asks_not_to_skip_text(monkeypatch):
+    # ИИ иногда пропускал мелкий и белый текст: в запросе есть
+    # прямая просьба проверить страницу ещё раз.
+    seen = []
+    _fake_gemini(monkeypatch, {"boxes": []}, seen)
+    ai.translate_page(b"x", "image/png", "ru")
+    body = seen[0].data.decode("utf-8")
+    assert "skipped" in body and "vertical" in body
+
+
+def test_translate_force_flag():
+    from app.schemas import TranslateIn
+    assert TranslateIn(lang="ru").force is False
+    assert TranslateIn(lang="ru", force=True).force is True
+
+
 def test_gemini_answer_without_any_box(monkeypatch):
     _fake_gemini(monkeypatch, {"boxes": [{"text": "нет рамки"}]}, [])
     with pytest.raises(service.AIUnavailableError):

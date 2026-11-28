@@ -437,7 +437,10 @@ TRANSLATE_SYSTEM = (
     "You are a professional manga and comics translator and letterer. You "
     "find every piece of text on a page (speech balloons, thought bubbles, "
     "captions, signs, sound effects) and translate it naturally, keeping "
-    "the tone of each character. Reply with JSON only.")
+    "the tone of each character. Missing a line is the worst mistake: scan "
+    "the whole page panel by panel — corners, gutters between panels, small "
+    "text, vertical text, text on dark backgrounds, white text without a "
+    "balloon, text across several balloons. Reply with JSON only.")
 
 
 def _box_from_gemini(b: dict) -> dict | None:
@@ -494,7 +497,10 @@ def translate_page(image: bytes, media_type: str, lang: str) -> list[dict]:
         f"For each text region {box_format}, covering the whole balloon "
         "interior so the translation can be drawn over the original. Use "
         'shape "oval" for round speech balloons and "rect" for captions, '
-        "signs and sound effects. Keep reading order. Return exactly: "
+        "signs and sound effects. Before answering, go over the page once "
+        "more and add any text you skipped (small, vertical, white on dark, "
+        "outside balloons). Each separate balloon or caption is its own "
+        "item. Keep reading order. Return exactly: "
         f'{{"boxes": [{{{example}, "shape": "oval", '
         '"original": "<original text>", '
         f'"translation": "<text in {LANG_NAMES[lang]}>"}}]}}')

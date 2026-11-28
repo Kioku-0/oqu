@@ -1270,7 +1270,7 @@ def translate_manga_page(page_id: int, data: schemas.TranslateIn,
     page = service.get_manga_page(db, page_id)
     _readable_book(db, user, page["book_id"])
     ready = service.get_page_translation(db, page_id, data.lang)
-    if ready is not None:
+    if ready is not None and not data.force:
         return ready            # перевод уже есть — ИИ не нужен
     _check_ai_rate(user)
     path = os.path.join(UPLOAD_DIR, "images",
