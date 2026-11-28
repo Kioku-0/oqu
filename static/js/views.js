@@ -1161,19 +1161,26 @@ async function bookEditor(view, book, kindParam = null) {
     const genres = await api("/api/genres").catch(() => []);
     let tags = [...(b.tags || [])];
     setTitle(t(isNew ? "editor.new" : "editor.edit"));
-    view.innerHTML = `<div class="page-head"><h1>${esc(t(isNew ? "editor.new" : "editor.edit"))}</h1></div>
-      <form class="editor" id="book-form" novalidate>
-        <div>
+    // Шаг редактора: номер, заголовок, подсказка и галочка «заполнено».
+    const stepHead = (n, id, titleKey, hintKey) => `<header class="ed-step-head"><span class="ed-num" data-check="${id}">${n}</span>
+        <div><h2>${esc(t(titleKey))}</h2>${hintKey ? `<p class="muted small">${esc(t(hintKey))}</p>` : ""}</div></header>`;
+    const sample = (k) => cover({ id: k === "manga" ? 7 : 3, title: t("media.kind_" + k), author: "", kind: k,
+        cover_color: k === "manga" ? "#3d3d3d" : "#0f6e5a", cover_pattern: k === "manga" ? "dots" : "ornament" });
+    view.innerHTML = `<div class="ed-hero"><div><div class="kicker">${esc(t(isNew ? "editor.kicker_new" : "editor.kicker_edit"))}</div>
+        <h1>${esc(t(isNew ? "nav.add_any" : "editor.edit"))}</h1><p class="muted">${esc(t(isNew ? "editor.lead_new" : "editor.lead_edit"))}</p></div></div>
+      <form class="editor ed-new" id="book-form" novalidate>
+        <div class="ed-main">
           <div class="form-error" id="ed-err"></div>
+          <section class="card ed-step" id="step-kind">${stepHead(1, "kind", "media.choose_kind", "")}
           <div class="kind-pick" role="radiogroup" aria-label="${esc(t("media.choose_kind"))}">
-            <span class="kind-q">${esc(t("media.choose_kind"))}</span>
             ${["book", "manga"].map((k) => `<button type="button" class="kind-opt" data-kind="${k}" role="radio" aria-checked="${(b.kind || "book") === k}">
-              ${icon(k === "manga" ? "image" : "book")}<b>${esc(t("media.kind_" + k))}</b><small>${esc(t(k === "manga" ? "media.kind_hint" : "media.kind_book_hint"))}</small></button>`).join("")}
-          </div>
-          <div class="card">
-            <h2>${esc(t("editor.main"))}</h2>
-            <label class="field"><span>${esc(t("book.title"))} *</span><input class="input" name="title" required maxlength="300" value="${esc(b.title)}"></label>
-            <label class="field"><span>${esc(t("book.author"))} *</span><input class="input" name="author" required maxlength="200" value="${esc(b.author)}"></label>
+              <span class="kind-art">${sample(k)}</span>
+              <span class="kind-txt"><b>${icon(k === "manga" ? "image" : "book")}${esc(t("media.kind_" + k))}</b><small>${esc(t(k === "manga" ? "media.kind_hint" : "media.kind_book_hint"))}</small></span>
+              <span class="kind-tick">${icon("check")}</span></button>`).join("")}
+          </div></section>
+          <section class="card ed-step" id="step-main">${stepHead(2, "main", "editor.main", "editor.main_hint")}
+            <label class="field ed-title-field"><span>${esc(t("book.title"))} *</span><input class="input" name="title" required maxlength="300" value="${esc(b.title)}" placeholder="${esc(t("editor.title_ph"))}"></label>
+            <label class="field"><span>${esc(t("book.author"))} *</span><input class="input" name="author" required maxlength="200" value="${esc(b.author)}" placeholder="${esc(t("editor.author_ph"))}"></label>
             <div class="row">
               <label class="field"><span>${esc(t("book.year"))}</span><input class="input" name="year" type="number" min="0" max="2100" value="${b.year ?? ""}"></label>
               <label class="field"><span>${esc(t("book.language"))}</span><select class="select" name="language">${["ru", "kk", "ky", "en"].map((l) =>
@@ -1182,20 +1189,19 @@ async function bookEditor(view, book, kindParam = null) {
                 <datalist id="genre-list">${genres.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></label>
             </div>
             <input type="hidden" name="kind" value="${(b.kind || "book") === "manga" ? "manga" : "book"}">
-            <label class="field"><span>${esc(t("book.about"))}</span><textarea class="textarea" name="description" maxlength="5000">${esc(b.description)}</textarea></label>
+            <label class="field"><span>${esc(t("book.about"))} <small class="muted" id="desc-count"></small></span><textarea class="textarea" name="description" maxlength="5000" placeholder="${esc(t("editor.desc_ph"))}">${esc(b.description)}</textarea></label>
             <div class="field"><span>${esc(t("filter.tags"))}</span><div class="tags-input" id="tags-box"><input id="tag-in" maxlength="40" placeholder="${esc(t("editor.tag_ph"))}"></div>
               <small class="hint">${esc(t("editor.tag_hint"))}</small></div>
+            <details class="ed-more"><summary>${esc(t("editor.more"))}</summary>
             <label class="field"><span>${esc(t("editor.external"))}</span><input class="input" name="external_url" type="url" maxlength="500" placeholder="https://library.korkyt.kz/MegaPro/…" value="${esc(b.external_url)}">
-              <small class="hint">${esc(t("editor.external_hint"))}</small></label>
-          </div>
-          ${isNew ? `<div class="card section" id="ed-new-pages"><h2>${icon("image")} ${esc(t("media.pages_title"))}</h2>
-            <p class="muted small">${esc(t("media.new_pages_hint"))}</p>
-            <label class="drop">${icon("upload")}<div id="new-pages-name">${esc(t("media.pages_load"))}</div>
-              <input type="file" id="new-pages" accept="image/png,image/jpeg,image/webp" multiple></label>
-            <div class="mg-thumbs" id="new-pages-prev" style="margin-top:12px"></div></div>` : ""}
-          <div class="card section" id="ed-content">
-            <h2>${esc(t("editor.content"))}</h2>
-            <p class="muted small">${esc(t("editor.content_hint"))}</p>
+              <small class="hint">${esc(t("editor.external_hint"))}</small></label></details>
+          </section>
+          ${isNew ? `<section class="card ed-step" id="ed-new-pages">${stepHead(3, "content", "media.pages_title", "media.new_pages_hint")}
+            <label class="drop drop-big" data-drop>${icon("upload")}<b id="new-pages-name">${esc(t("media.pages_drop"))}</b>
+              <small class="muted">${esc(t("media.pages_formats"))}</small>
+              <input type="file" id="new-pages" accept="image/png,image/jpeg,image/webp,application/pdf" multiple></label>
+            <div class="mg-thumbs" id="new-pages-prev" style="margin-top:12px"></div></section>` : ""}
+          <section class="card ed-step" id="ed-content">${stepHead(3, "content", "editor.content", "editor.content_hint")}
             <div class="ed-tools" role="toolbar" aria-label="${esc(t("editor.text"))}">
               <button type="button" class="btn sm" id="ins-img" ${isNew ? "disabled" : ""}>${icon("image")}${esc(t("editor.ins_image"))}</button>
               <input type="file" id="img-file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -1205,32 +1211,46 @@ async function bookEditor(view, book, kindParam = null) {
             </div>
             <label class="field"><span>${esc(t("editor.text"))}</span><textarea class="textarea" name="content" style="min-height:220px;font-family:var(--serif)" maxlength="5000000">${esc(content)}</textarea></label>
             <div class="row">
-              <label class="drop">${icon("text")}<div>${esc(t("editor.load_txt"))}</div><input type="file" id="txt-file" accept=".txt,text/plain"></label>
-              <label class="drop">${icon("pdf")}<div id="pdf-name">${esc(book && book.has_file ? t("editor.pdf_has") : t("editor.load_pdf"))}</div><input type="file" id="pdf-file" accept="application/pdf"></label>
+              <label class="drop" data-drop>${icon("text")}<div>${esc(t("editor.load_txt"))}</div><input type="file" id="txt-file" accept=".txt,text/plain"></label>
+              <label class="drop" data-drop>${icon("pdf")}<div id="pdf-name">${esc(book && book.has_file ? t("editor.pdf_has") : t("editor.load_pdf"))}</div><input type="file" id="pdf-file" accept="application/pdf"></label>
             </div>
             ${book && book.has_file ? `<button type="button" class="btn sm danger" id="pdf-del" style="margin-top:10px">${icon("trash")}${esc(t("editor.pdf_delete"))}</button>` : ""}
-          </div>
-          ${Oqu.media.editorHtml(book)}
-          ${isNew ? `<div class="card section"><h2>${esc(t("editor.access"))}</h2>
-            <label class="check"><input type="checkbox" name="is_paid"><span>${esc(t("editor.paid"))}</span></label>
+          </section>
+          <section class="card ed-step" id="step-cover">${stepHead(4, "cover", "editor.cover_step", "editor.cover_step_hint")}
+            <div class="ed-cover-grid">
+              <div class="field"><span>${esc(t("editor.color"))}</span><div class="colors">${COLORS.map((c) =>
+                `<button type="button" data-color="${c}" style="background:${c}" aria-pressed="${c === b.cover_color}" aria-label="${c}"></button>`).join("")}
+                <label class="color-own" title="${esc(t("editor.color_own"))}"><input type="color" name="cover_color" value="${esc(b.cover_color)}"></label></div></div>
+              <label class="field"><span>${esc(t("editor.pattern"))}</span><select class="select" name="cover_pattern">${COVER_PATTERNS.map((p) =>
+                `<option value="${p}" ${(b.cover_pattern || "auto") === p ? "selected" : ""}>${esc(t("pattern." + p))}</option>`).join("")}</select></label>
+            </div>
+            <div class="field"><span>${esc(t("editor.cover_image"))}</span>
+              <label class="drop drop-sm" data-drop>${icon("image")}<div id="cover-img-name">${esc(t(b.cover_image ? "editor.cover_has" : "editor.cover_load"))}</div>
+                <input type="file" id="cover-file" accept="image/png,image/jpeg,image/webp"></label>
+              ${b.cover_image ? `<button type="button" class="btn sm danger" id="cover-del">${icon("trash")}${esc(t("editor.cover_delete"))}</button>` : ""}
+              <small class="hint">${esc(t("editor.cover_hint"))}</small></div>
+          </section>
+          ${isNew ? `<section class="card ed-step" id="step-access">${stepHead(5, "access", "editor.access", "editor.access_hint")}
+            <div class="access-pick">
+              <label class="access-opt"><input type="radio" name="access" value="free" checked><span>${icon("book")}<b>${esc(t("book.free"))}</b><small>${esc(t("editor.free_hint"))}</small></span></label>
+              <label class="access-opt"><input type="radio" name="access" value="paid"><span>${icon("cart")}<b>${esc(t("editor.paid_short"))}</b><small>${esc(t("editor.paid_hint"))}</small></span></label>
+            </div>
+            <input type="checkbox" name="is_paid" hidden>
             <div class="row hidden" id="paid-box" style="margin-top:12px">
               <label class="field"><span>${esc(t("editor.price"))}</span><input class="input" name="price" type="number" min="0" max="1000000" value="990"></label>
               <label class="field"><span>${esc(t("editor.days"))}</span><input class="input" name="paid_days" type="number" min="1" max="3650" value="30"><small class="hint">${esc(t("editor.days_hint"))}</small></label>
-            </div></div>` : ""}
-          <div class="btn-row section"><button class="btn primary lg" id="ed-save">${esc(t(isNew ? "editor.publish" : "common.save"))}</button>
-            <a class="btn lg" href="${isNew ? "#/catalog" : "#/book/" + b.id}">${esc(t("common.cancel"))}</a></div>
+            </div></section>` : ""}
+          ${Oqu.media.editorHtml(book)}
         </div>
-        <aside class="editor-side"><div id="cover-preview" style="width:100%"></div>
-          <div class="field"><span>${esc(t("editor.color"))}</span><div class="colors">${COLORS.map((c) =>
-            `<button type="button" data-color="${c}" style="background:${c}" aria-pressed="${c === b.cover_color}" aria-label="${c}"></button>`).join("")}</div>
-            <input type="color" name="cover_color" value="${esc(b.cover_color)}" style="width:100%;height:36px;border:0;background:none;cursor:pointer"></div>
-          <label class="field"><span>${esc(t("editor.pattern"))}</span><select class="select" name="cover_pattern">${COVER_PATTERNS.map((p) =>
-            `<option value="${p}" ${(b.cover_pattern || "auto") === p ? "selected" : ""}>${esc(t("pattern." + p))}</option>`).join("")}</select></label>
-          <div class="field"><span>${esc(t("editor.cover_image"))}</span>
-            <label class="drop drop-sm">${icon("image")}<div id="cover-img-name">${esc(t(b.cover_image ? "editor.cover_has" : "editor.cover_load"))}</div>
-              <input type="file" id="cover-file" accept="image/png,image/jpeg,image/webp"></label>
-            ${b.cover_image ? `<button type="button" class="btn sm danger" id="cover-del">${icon("trash")}${esc(t("editor.cover_delete"))}</button>` : ""}
-            <small class="hint">${esc(t("editor.cover_hint"))}</small></div></aside>
+        <aside class="editor-side ed-side">
+          <div class="ed-side-card">
+            <div class="ed-preview-label">${esc(t("editor.preview"))}</div>
+            <div id="cover-preview" class="ed-preview"></div>
+            <ul class="ed-check" id="ed-check"></ul>
+            <button class="btn primary lg block" id="ed-save">${esc(t(isNew ? "editor.publish" : "common.save"))}</button>
+            <a class="btn block" href="${isNew ? "#/catalog" : "#/book/" + b.id}">${esc(t("common.cancel"))}</a>
+          </div>
+        </aside>
       </form>`;
 
     const form = $("#book-form");
@@ -1245,7 +1265,24 @@ async function bookEditor(view, book, kindParam = null) {
     $$("[data-color]").forEach((x) => x.addEventListener("click", () => {
         form.cover_color.value = x.dataset.color; $$("[data-color]").forEach((y) => y.setAttribute("aria-pressed", String(y === x))); preview();
     }));
-    form.is_paid?.addEventListener("change", () => { $("#paid-box").classList.toggle("hidden", !form.is_paid.checked); preview(); });
+    // Доступ: «Бесплатно» / «Платная новинка» — карточки вместо галочки.
+    $$("[name=access]").forEach((r) => r.addEventListener("change", () => {
+        form.is_paid.checked = form.access.value === "paid";
+        $("#paid-box").classList.toggle("hidden", !form.is_paid.checked);
+        preview();
+    }));
+    // Файлы можно перетащить мышью прямо на любую зону загрузки.
+    $$("[data-drop]").forEach((zone) => {
+        const input = $("input[type=file]", zone);
+        ["dragenter", "dragover"].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add("over"); }));
+        ["dragleave", "drop"].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove("over")));
+        zone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            if (!e.dataTransfer?.files.length) return;
+            input.files = e.dataTransfer.files;
+            input.dispatchEvent(new Event("change"));
+        });
+    });
 
     const renderTags = () => {
         $$("#tags-box .chip").forEach((c) => c.remove());
@@ -1321,7 +1358,25 @@ async function bookEditor(view, book, kindParam = null) {
     Oqu.media.bindEditor(book).catch(() => {});
 
     // Книга или манга: у манги вместо текста и PDF — страницы-картинки.
-    let newPages = [];
+    let newPages = [], newPdf = null;
+    // Галочки шагов и список «что осталось» справа.
+    const refreshChecks = () => {
+        const manga = form.kind.value === "manga";
+        const hasContent = manga ? (newPages.length || newPdf || (book && book.pages))
+            : (form.content.value.trim() || $("#pdf-file").files[0] || (book && book.has_file));
+        const items = [
+            ["kind", true, t(manga ? "media.kind_manga" : "media.kind_book")],
+            ["main", form.title.value.trim() && form.author.value.trim(), t("editor.check_main")],
+            ["content", !!hasContent, t(manga ? "editor.check_pages" : "editor.check_text")],
+            ["cover", true, t("editor.check_cover"), true],
+        ];
+        $("#ed-check").innerHTML = items.map(([, ok, label, opt]) =>
+            `<li class="${ok ? "ok" : ""}">${icon(ok ? "check" : "minus", "i-sm")}<span>${esc(label)}${opt ? ` <small class="muted">${esc(t("editor.optional"))}</small>` : ""}</span></li>`).join("");
+        items.forEach(([id, ok]) => $$(`[data-check="${id}"]`).forEach((n) => n.classList.toggle("ok", !!ok)));
+        $("#desc-count").textContent = form.description.value.length ? `${form.description.value.length} / 5000` : "";
+    };
+    form.addEventListener("input", refreshChecks);
+    form.addEventListener("change", refreshChecks);
     const setKind = (kind) => {
         form.kind.value = kind;
         $$(".kind-opt").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.kind === kind)));
@@ -1329,19 +1384,32 @@ async function bookEditor(view, book, kindParam = null) {
         if ($("#ed-new-pages")) $("#ed-new-pages").hidden = kind !== "manga";
         if (kind === "manga" && !form.genre.value.trim()) form.genre.value = "манга";
         if (kind !== "manga" && form.genre.value.trim().toLowerCase() === "манга") form.genre.value = "";
-        if (isNew) $(".page-head h1").textContent = t(kind === "manga" ? "nav.add_manga" : "editor.new");
         preview();
+        refreshChecks();
     };
     $$(".kind-opt").forEach((x) => x.addEventListener("click", () => setKind(x.dataset.kind)));
     setKind(form.kind.value);
     $("#new-pages")?.addEventListener("change", (e) => {
-        // По порядку имён файлов: 001.png, 002.png, …
-        newPages = [...e.target.files].filter((f) => f.size <= 8 * 1024 * 1024)
+        const files = [...e.target.files];
+        // PDF: страницы станут картинками на сервере после публикации.
+        newPdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)) || null;
+        if (newPdf) {
+            newPages = [];
+            if (newPdf.size > 40 * 1024 * 1024) { newPdf = null; toast(t("editor.pdf_big"), "error"); }
+            $("#new-pages-name").textContent = newPdf ? t("media.pdf_chosen", { name: newPdf.name, mb: (newPdf.size / 1048576).toFixed(1) }) : t("media.pages_drop");
+            $("#new-pages-prev").innerHTML = newPdf ? `<p class="small muted">${esc(t("media.pdf_after"))}</p>` : "";
+            refreshChecks();
+            return;
+        }
+        // Картинки — по порядку имён файлов: 001.png, 002.png, …
+        newPages = files.filter((f) => f.type.startsWith("image/") && f.size <= 8 * 1024 * 1024)
             .sort((a, c) => a.name.localeCompare(c.name, undefined, { numeric: true }));
-        if (newPages.length < e.target.files.length) toast(t("media.page_big", { name: "" }), "error");
+        if (newPages.length < files.length) toast(t("media.page_big", { name: "" }), "error");
         $("#new-pages-name").textContent = t("media.pages_chosen", { n: newPages.length });
         $("#new-pages-prev").innerHTML = newPages.slice(0, 24).map((f, i) =>
-            `<div class="mg-thumb"><img src="${URL.createObjectURL(f)}" alt=""><span>${i + 1}</span></div>`).join("");
+            `<div class="mg-thumb"><img src="${URL.createObjectURL(f)}" alt=""><span>${i + 1}</span></div>`).join("")
+            + (newPages.length > 24 ? `<p class="small muted">+${newPages.length - 24}</p>` : "");
+        refreshChecks();
     });
 
     form.addEventListener("submit", async (e) => {
@@ -1363,9 +1431,11 @@ async function bookEditor(view, book, kindParam = null) {
         }
         const btn = $("#ed-save");
         btn.disabled = true;
+        let createdId = null;
         try {
             const saved = isNew ? await api("/api/books", { method: "POST", body: data })
                 : await api(`/api/books/${book.id}`, { method: "PATCH", body: data });
+            createdId = saved.id;
             const pdf = $("#pdf-file").files[0];
             if (pdf) {
                 btn.textContent = t("editor.uploading");
@@ -1387,10 +1457,19 @@ async function bookEditor(view, book, kindParam = null) {
                     await api(`/api/books/${saved.id}/pages`, { method: "POST", form: fd });
                 }
             }
+            if (isNew && data.kind === "manga" && newPdf) {
+                btn.textContent = t("media.pdf_converting");
+                const fd = new FormData(); fd.append("file", newPdf);
+                const res = await api(`/api/books/${saved.id}/pages/pdf`, { method: "POST", form: fd });
+                toast(res.detail, "ok");
+            }
             toast(t(isNew ? "editor.created" : "common.saved"), "ok");
             // Манга без страниц — в редактор (догрузить), иначе на её страницу.
-            location.hash = isNew && data.kind === "manga" && !newPages.length ? `#/books/${saved.id}/edit` : "#/book/" + saved.id;
+            location.hash = isNew && data.kind === "manga" && !newPages.length && !newPdf ? `#/books/${saved.id}/edit` : "#/book/" + saved.id;
         } catch (ex) {
+            // Книга уже создана, а файлы не загрузились — не создаём её второй
+            // раз, а открываем редактор, где можно догрузить страницы/файлы.
+            if (isNew && createdId) { toastError(ex); location.hash = `#/books/${createdId}/edit`; return; }
             btn.disabled = false;
             btn.textContent = t(isNew ? "editor.publish" : "common.save");
             if (!Oqu.showServerFieldErrors(form, ex)) {

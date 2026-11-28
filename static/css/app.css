@@ -1332,3 +1332,121 @@ img.tr-scene.tr-ai { object-fit: cover; background: #1c1b18; }
 .kind-opt small { color: var(--muted); line-height: 1.35; }
 .kind-opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 520px) { .kind-pick { grid-template-columns: 1fr; } }
+
+/* ---------- Читалка манги: режимы «По странице» и «Лентой» ---------------- */
+.mg-mode button { display: inline-flex; align-items: center; gap: 5px; }
+.manga-bar .title { min-width: 120px; flex: 1 1 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-lite[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.mg-reader-page { display: grid; gap: 12px; justify-items: center; }
+.mg-stage { position: relative; width: min(100%, calc((100dvh - 210px) * .67)); cursor: pointer; user-select: none;
+    touch-action: pan-y; }
+.mg-stage .mg-page { width: 100%; }
+/* подсказки по краям: куда нажимать */
+.mg-stage::before, .mg-stage::after { position: absolute; top: 50%; z-index: 2; translate: 0 -50%; font-size: 28px; color: #fff;
+    width: 40px; height: 64px; display: grid; place-items: center; border-radius: 10px; background: rgba(0,0,0,.28);
+    opacity: 0; transition: opacity .2s; pointer-events: none; }
+.mg-stage::before { content: "‹"; left: 8px; } .mg-stage::after { content: "›"; right: 8px; }
+.mg-stage:hover::before, .mg-stage:hover::after { opacity: 1; }
+.mg-stage.flip-next .mg-page { animation: mg-flip-next .28s ease-out; }
+.mg-stage.flip-prev .mg-page { animation: mg-flip-prev .28s ease-out; }
+@keyframes mg-flip-next { from { transform: translateX(26px); } }
+@keyframes mg-flip-prev { from { transform: translateX(-26px); } }
+.mg-pager { display: flex; align-items: center; gap: 14px; position: sticky; bottom: 10px; z-index: 3;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px; box-shadow: var(--shadow); }
+.mg-pager .btn { border-radius: 999px; }
+.mg-count { min-width: 64px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mg-tip { margin: 0; text-align: center; }
+.mg-more { display: grid; place-items: center; padding: 18px; }
+@media (max-width: 720px) {
+    .mg-mode span, .mg-lite span { display: none; }
+    .mg-stage { width: 100%; }
+    .mg-pager { bottom: calc(70px + env(safe-area-inset-bottom)); }
+}
+/* ---------- Редактор «Добавить книгу / мангу» (шаги + панель справа) ---------- */
+.ed-hero { position: relative; overflow: hidden; margin-bottom: 22px; padding: 26px 28px; border-radius: 18px; border: 1px solid var(--line);
+    background: radial-gradient(120% 140% at 100% 0%, var(--accent-soft), transparent 55%), var(--surface); }
+.ed-hero::after { content: ""; position: absolute; right: -10px; bottom: -10px; width: 180px; height: 120px; opacity: .5;
+    background: var(--ornament) repeat-x bottom / 36px 14px; }
+.ed-hero h1 { margin: 4px 0 6px; }
+.ed-hero p { margin: 0; max-width: 60ch; }
+.editor.ed-new { grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+.ed-main { display: grid; gap: 18px; min-width: 0; }
+.ed-step { padding: 20px 22px; border-radius: 16px; transition: box-shadow .2s, border-color .2s; }
+.ed-step:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ed-step[hidden] { display: none; }
+.ed-step-head { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; margin-bottom: 14px; }
+.ed-step-head h2 { margin: 2px 0 2px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.ed-step-head p { margin: 0; }
+.ed-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+    border: 2px solid var(--line); color: var(--muted); background: var(--surface); transition: all .25s; }
+.ed-num.ok { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.ed-soon { opacity: .75; }
+.ed-title-field input { font-family: var(--serif); font-size: 22px; min-height: 52px; }
+.ed-more summary { cursor: pointer; color: var(--muted); font-weight: 600; margin: 4px 0 10px; }
+/* Выбор типа: карточки с маленькой обложкой */
+.kind-pick { margin: 0; }
+.kind-opt { grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px; position: relative; transition: transform .15s, border-color .2s; }
+.kind-opt:hover { transform: translateY(-2px); border-color: var(--accent); }
+.kind-art { width: 64px; }
+.kind-art .cover { width: 100%; font-size: 9px; padding: 14% 8%; }
+.kind-art .cover-title { font-size: 11px; }
+.kind-txt { display: grid; gap: 3px; }
+.kind-txt b { display: flex; align-items: center; gap: 6px; font-size: 17px; }
+.kind-txt b .i { width: 20px; height: 20px; }
+.kind-tick { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); color: transparent; }
+.kind-opt[aria-checked="true"] .kind-tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kind-opt .kind-tick .i { width: 15px; height: 15px; color: inherit; }
+/* Большая зона загрузки (перетащите файлы сюда) */
+.drop { transition: background .2s, border-color .2s, transform .15s; }
+.drop.over { transform: scale(1.01); }
+.drop-big { display: grid; justify-items: center; gap: 6px; padding: 30px 18px; border-radius: 16px;
+    background: repeating-linear-gradient(135deg, transparent 0 12px, var(--accent-soft) 12px 13px); }
+.drop-big > .i { width: 38px; height: 38px; color: var(--accent); }
+.drop-big b { color: var(--ink); font-size: 16px; }
+/* Обложка: цвета + свой цвет */
+.ed-cover-grid { display: grid; grid-template-columns: 1fr 200px; gap: 14px; align-items: start; }
+.color-own { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; cursor: pointer;
+    background: conic-gradient(#f44, #fb0, #4c4, #0bf, #64f, #f4b, #f44); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.color-own input { opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+/* Доступ: две карточки */
+.access-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.access-opt input { position: absolute; opacity: 0; }
+.access-opt > span { display: grid; gap: 4px; padding: 14px 16px; border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; height: 100%; }
+.access-opt > span .i { color: var(--accent); width: 22px; height: 22px; }
+.access-opt small { color: var(--muted); }
+.access-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.access-opt input:focus-visible + span { box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Панель справа: предпросмотр, чек-лист, кнопка */
+.ed-side { top: 120px; }
+.ed-side-card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+.ed-preview-label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+.ed-preview { width: 62%; justify-self: center; filter: drop-shadow(0 14px 18px rgba(0,0,0,.18)); transition: transform .3s; }
+.ed-preview:hover { transform: rotate(-2deg) translateY(-3px); }
+.ed-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.ed-check li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.ed-check li .i { width: 18px; height: 18px; padding: 2px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; }
+.ed-check li.ok { color: var(--ink); }
+.ed-check li.ok .i { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.block { width: 100%; justify-content: center; }
+@media (max-width: 980px) {
+    .editor.ed-new { grid-template-columns: 1fr; }
+    .ed-side { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); top: auto; z-index: 5; order: 2; }
+    .ed-side-card { grid-template-columns: 70px 1fr; align-items: center; padding: 10px 12px; border-radius: 14px; }
+    .ed-preview-label, .ed-check, .ed-side-card > a.btn { display: none; }
+    .ed-preview { width: 100%; }
+}
+@media (max-width: 560px) {
+    .ed-cover-grid, .access-pick { grid-template-columns: 1fr; }
+    .kind-opt { grid-template-columns: 48px 1fr auto; }
+    .kind-art { width: 48px; }
+    .ed-hero { padding: 20px; }
+}
+
+/* Нижняя панель редактора на узком экране: компактная (обложка + кнопка) */
+@media (max-width: 980px) {
+    .editor-side.ed-side { position: sticky; flex-direction: column; }
+    .ed-side .ed-side-card { grid-template-columns: 44px 1fr; gap: 12px; }
+    .ed-side .ed-preview { width: 44px; filter: none; }
+    .ed-side .ed-preview .cover { width: 44px; font-size: 5px; padding: 8% 6%; }
+    .ed-side .ed-preview .cover-title, .ed-side .ed-preview .cover-author, .ed-side .ed-preview .cover-flags { display: none; }
+}

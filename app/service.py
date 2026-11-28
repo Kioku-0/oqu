@@ -659,8 +659,9 @@ def book_files(db: sqlite3.Connection, book_id: int) -> list[str]:
     удалить их файлы вместе с книгой."""
     names = [r[0] for r in db.execute(
         "SELECT file_name FROM book_images WHERE book_id = ? UNION ALL "
-        "SELECT file_name FROM manga_pages WHERE book_id = ?",
-        (book_id, book_id))]
+        "SELECT file_name FROM manga_pages WHERE book_id = ? UNION ALL "
+        "SELECT lite_name FROM manga_pages WHERE book_id = ? AND "
+        "lite_name IS NOT NULL", (book_id, book_id, book_id))]
     cover = db.execute("SELECT cover_image FROM books WHERE id = ?",
                        (book_id,)).fetchone()
     if cover and cover[0]:
@@ -1835,8 +1836,10 @@ MAX_BOXES_PER_PAGE = 60
 
 def add_manga_page(db: sqlite3.Connection, actor: sqlite3.Row | str,
                    book_id: int, file_name: str, width: int,
-                   height: int) -> int:
-    """Добавить страницу в конец манги. Возвращает id страницы."""
+                   height: int, lite_name: Optional[str] = None) -> int:
+    """Добавить страницу в конец манги. Возвращает id страницы.
+
+    `lite_name` — уменьшенная копия для режима «Экономия трафика»."""
     book = get_book(db, book_id)
     require_book_rights(actor, book, "book.edit", "book.edit_own")
     if book["kind"] != "manga":
@@ -1849,9 +1852,9 @@ def add_manga_page(db: sqlite3.Connection, actor: sqlite3.Row | str,
         raise ValidationError(f"Не больше {MAX_MANGA_PAGES} страниц")
     cur = db.execute(
         "INSERT INTO manga_pages(book_id, idx, file_name, width, height, "
-        "created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "created_at, lite_name) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (book_id, last[1] + 1, file_name, int(width), int(height),
-         _now_str()))
+         _now_str(), lite_name))
     db.commit()
     return cur.lastrowid
 
@@ -1869,7 +1872,7 @@ def list_manga_pages(db: sqlite3.Connection,
     """Страницы манги по порядку + языки, на которые уже есть перевод."""
     get_book(db, book_id)
     rows = db.execute(
-        "SELECT p.id, p.idx, p.file_name, p.width, p.height, "
+        "SELECT p.id, p.idx, p.file_name, p.lite_name, p.width, p.height, "
         "(SELECT GROUP_CONCAT(t.lang) FROM page_translations t "
         "WHERE t.page_id = p.id) AS langs FROM manga_pages p "
         "WHERE p.book_id = ? ORDER BY p.idx", (book_id,)).fetchall()
@@ -1879,8 +1882,9 @@ def list_manga_pages(db: sqlite3.Connection,
 
 
 def delete_manga_page(db: sqlite3.Connection, actor: sqlite3.Row | str,
-                      page_id: int) -> str:
-    """Удалить страницу и сдвинуть следующие. Возвращает имя файла."""
+                      page_id: int) -> list[str]:
+    """Удалить страницу и сдвинуть следующие. Возвращает имена её файлов
+    (страница и лёгкая копия), чтобы удалить их с диска."""
     page = get_manga_page(db, page_id)
     require_book_rights(actor, get_book(db, page["book_id"]), "book.edit",
                         "book.edit_own")
@@ -1891,7 +1895,7 @@ def delete_manga_page(db: sqlite3.Connection, actor: sqlite3.Row | str,
     db.execute("UPDATE manga_pages SET idx = -idx - 1 WHERE book_id = ? AND "
                "idx < 0", (page["book_id"],))
     db.commit()
-    return page["file_name"]
+    return [n for n in (page["file_name"], page["lite_name"]) if n]
 
 
 def clean_boxes(boxes: Any) -> list[dict[str, Any]]:

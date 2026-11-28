@@ -279,6 +279,7 @@ _ADDED_COLUMNS = (
     ("books", "cover_image", "TEXT"),          # картинка обложки (имя файла)
     ("books", "kind", "TEXT NOT NULL DEFAULT 'book'"),   # book | manga
     ("books", "trailer", "TEXT NOT NULL DEFAULT ''"),    # трейлер (JSON)
+    ("manga_pages", "lite_name", "TEXT"),      # лёгкая копия страницы
     ("comments", "edited_at", "TEXT"),
     ("unban_requests", "reviewed_by", "INTEGER"),
 )

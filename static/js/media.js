@@ -316,48 +316,178 @@ async function mangaReader(view, b, params) {
     const u = Oqu.state.user;
     const aiOn = await api("/api/ai/status").then((s) => s.enabled).catch(() => false);
     let lang = store.get("manga.lang", TR_LANGS.includes(Oqu.state.lang) ? Oqu.state.lang : "ru");
+    // Медленный интернет (или «экономия данных» в телефоне) — по умолчанию
+    // по одной странице и лёгкие копии картинок.
+    const net = navigator.connection || {};
+    const slowNet = !!net.saveData || /(^|-)2g|3g/.test(net.effectiveType || "");
+    let mode = store.get("manga.mode", slowNet ? "page" : "scroll");
+    let lite = store.get("manga.lite", slowNet);
+    const total = pages.length;
+    let current = Math.min(total, Math.max(1, Number(params.get("page")) || b.position || store.get("progress." + b.id + ".manga", 1)));
     view.classList.add("wide");
     document.body.classList.add("reading");
     view.innerHTML = `<div class="manga">
       <div class="reader-bar manga-bar">
         <a class="icon-btn" href="#/book/${b.id}" aria-label="${esc(t("common.back"))}">${icon("left")}</a>
         <div class="title">${esc(b.title)} <span class="muted small" id="mg-pos"></span></div>
+        <div class="seg mg-mode" role="group" aria-label="${esc(t("media.mode"))}">
+          <button data-mode="page" title="${esc(t("media.mode_page_hint"))}">${icon("book")}<span>${esc(t("media.mode_page"))}</span></button>
+          <button data-mode="scroll" title="${esc(t("media.mode_scroll_hint"))}">${icon("list")}<span>${esc(t("media.mode_scroll"))}</span></button></div>
+        <button class="btn sm ghost mg-lite" id="mg-lite" title="${esc(t("media.lite_hint"))}">${icon("download")}<span>${esc(t("media.lite"))}</span></button>
         <label class="mg-lang">${icon("translate")}<select class="select" id="mg-lang" aria-label="${esc(t("media.translation"))}">
           <option value="orig">${esc(t("media.original"))}</option>${TR_LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${esc(t("lang." + l))}</option>`).join("")}</select></label>
         <button class="btn sm" id="mg-ai" hidden>${icon("spark")}<span>${esc(t("media.ai_translate"))}</span></button>
         <div class="reader-progress" id="mg-progress"></div>
       </div>
       <div class="mg-note small muted" id="mg-note"></div>
-      <div class="mg-pages" id="mg-pages">${pages.length ? pages.map((p) => `<figure class="mg-page" data-pid="${p.id}" data-idx="${p.idx}" style="aspect-ratio:${p.width}/${p.height}">
-          <img src="${esc(p.url)}" alt="${esc(t("reader.page_n", { n: p.idx }))}" loading="lazy" width="${p.width}" height="${p.height}">
-          <div class="mg-layer"></div></figure>`).join("") : emptyState("image", t("media.no_pages"))}</div>
-      <div class="mg-end">${esc(t("media.manga_end"))} <a href="#/book/${b.id}">${esc(t("book.details"))}</a></div></div>`;
-    if (!pages.length) return;
+      <div id="mg-body">${total ? "" : emptyState("image", t("media.no_pages"))}</div>
+      <div class="mg-end" id="mg-end" hidden>${esc(t("media.manga_end"))} <a href="#/book/${b.id}">${esc(t("book.details"))}</a></div></div>`;
+    if (!total) return;
+    const body = $("#mg-body");
     let translations = {};
+    const byIdx = (i) => pages[i - 1];
 
+    const src = (p) => (lite && p.lite_url ? p.lite_url : p.url);
+    const figHtml = (p, lazy) => `<figure class="mg-page" data-pid="${p.id}" data-idx="${p.idx}" style="aspect-ratio:${p.width}/${p.height}">
+        <img src="${esc(src(p))}" alt="${esc(t("reader.page_n", { n: p.idx }))}" ${lazy ? 'loading="lazy"' : ""} decoding="async" width="${p.width}" height="${p.height}">
+        <div class="mg-layer"></div></figure>`;
+    const boxesHtml = (boxes) => (boxes || []).map((x) =>
+        `<div class="mg-box ${x.shape === "oval" ? "oval" : "rect"}" style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%" title="${esc(x.src)}"><span>${esc(x.text)}</span></div>`).join("");
     const fitAll = () => $$(".mg-box").forEach(fitBox);
-    async function loadLang() {
+
+    /** Перевод поверх всех страниц, что сейчас на экране + подсказка. */
+    function paint() {
         const sel = $("#mg-lang").value;
-        if (sel === "orig") { translations = {}; render(); return; }
-        lang = sel; store.set("manga.lang", lang);
-        translations = await api(`/api/books/${b.id}/translations?lang=${lang}`).catch(() => ({}));
-        render();
-    }
-    function render() {
-        const sel = $("#mg-lang").value;
-        let missing = 0;
-        $$(".mg-page").forEach((fig) => {
-            const boxes = sel === "orig" ? null : translations[fig.dataset.pid];
-            if (sel !== "orig" && !boxes) missing += 1;
-            $(".mg-layer", fig).innerHTML = (boxes || []).map((x) =>
-                `<div class="mg-box ${x.shape === "oval" ? "oval" : "rect"}" style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%" title="${esc(x.src)}"><span>${esc(x.text)}</span></div>`).join("");
+        $$(".mg-page", body).forEach((fig) => {
+            $(".mg-layer", fig).innerHTML = sel === "orig" ? "" : boxesHtml(translations[fig.dataset.pid]);
         });
         requestAnimationFrame(fitAll);
+        const missing = sel === "orig" ? 0 : pages.filter((p) => !translations[p.id]).length;
         const btn = $("#mg-ai");
-        btn.hidden = !(sel !== "orig" && missing);
+        btn.hidden = !missing;
+        btn.disabled = !aiOn || !u;
         $("#mg-note").textContent = sel === "orig" ? t("media.orig_hint")
             : missing ? (aiOn ? t("media.missing_ai", { n: missing }) : t("media.missing_noai", { n: missing })) : t("media.tr_ready");
-        btn.disabled = !aiOn || !u;
+    }
+
+    // Прогресс и сохранение места.
+    const saveProgress = Oqu.debounce(() => {
+        store.set("progress." + b.id + ".manga", current);
+        if (u) api(`/api/me/progress/${b.id}`, { method: "PUT", body: { position: current } }).catch(() => {});
+    }, 1200);
+    function setCurrent(k) {
+        current = k;
+        $("#mg-pos").textContent = t("media.page_of", { k, n: total });
+        $("#mg-progress").style.setProperty("--p", (k / total) * 100 + "%");
+        if (mode === "page") $("#mg-end").hidden = k !== total;
+        saveProgress();
+    }
+
+    /* ----- Режим «По одной странице»: грузится только текущая страница
+       (и следующая про запас) — быстро даже на медленном интернете. ----- */
+    function showPage(k, dir = 0) {
+        k = Math.min(total, Math.max(1, k));
+        const stage = $(".mg-stage", body);
+        stage.innerHTML = figHtml(byIdx(k), false);
+        if (dir) { stage.classList.remove("flip-next", "flip-prev"); void stage.offsetWidth; stage.classList.add(dir > 0 ? "flip-next" : "flip-prev"); }
+        $("#mg-count").textContent = `${k} / ${total}`;
+        $("#mg-prev").disabled = k === 1;
+        $("#mg-next").disabled = k === total;
+        setCurrent(k);
+        paint();
+        // Заранее скачать следующую страницу, чтобы перелистывание было мгновенным.
+        const next = byIdx(k + 1);
+        if (next) new Image().src = src(next);
+    }
+    function pageMode() {
+        body.innerHTML = `<div class="mg-reader-page">
+            <div class="mg-stage" id="mg-stage"></div>
+            <div class="mg-pager"><button class="btn" id="mg-prev">${icon("left")}<span>${esc(t("media.prev"))}</span></button>
+              <span class="mg-count" id="mg-count"></span>
+              <button class="btn primary" id="mg-next"><span>${esc(t("media.next"))}</span>${icon("right")}</button></div>
+            <p class="small muted mg-tip">${esc(t("media.page_tip"))}</p></div>`;
+        $("#mg-prev").addEventListener("click", () => showPage(current - 1, -1));
+        $("#mg-next").addEventListener("click", () => showPage(current + 1, 1));
+        // Нажатие по правой половине картинки — вперёд, по левой — назад.
+        $("#mg-stage").addEventListener("click", (e) => {
+            const box = e.target.closest(".mg-box");
+            if (box) { box.classList.toggle("peek"); return; }
+            const r = e.currentTarget.getBoundingClientRect();
+            showPage(current + (e.clientX - r.left > r.width / 2 ? 1 : -1), e.clientX - r.left > r.width / 2 ? 1 : -1);
+        });
+        // Свайп на телефоне.
+        let x0 = null;
+        $("#mg-stage").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+        $("#mg-stage").addEventListener("touchend", (e) => {
+            if (x0 === null) return;
+            const dx = e.changedTouches[0].clientX - x0; x0 = null;
+            if (Math.abs(dx) > 60) showPage(current + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+        });
+        showPage(current);
+    }
+
+    /* ----- Режим «Лентой»: страницы порциями по CHUNK, следующая порция
+       подгружается, когда долистали до конца. ----- */
+    const CHUNK = 8;
+    let shown = 0, io = null, more = null;
+    function addChunk(upto) {
+        const to = Math.min(total, Math.max(upto || 0, shown + CHUNK));
+        const list = $(".mg-pages", body);
+        list.insertAdjacentHTML("beforeend", pages.slice(shown, to).map((p) => figHtml(p, true)).join(""));
+        $$(".mg-page", list).slice(shown).forEach((f) => io.observe(f));
+        shown = to;
+        $("#mg-more").hidden = shown >= total;
+        $("#mg-more-btn").textContent = t("media.more", { n: Math.min(CHUNK, total - shown) });
+        $("#mg-end").hidden = shown < total;
+        paint();
+    }
+    function scrollMode() {
+        body.innerHTML = `<div class="mg-pages"></div>
+            <div class="mg-more" id="mg-more"><button class="btn" id="mg-more-btn"></button></div>`;
+        shown = 0;
+        io = new IntersectionObserver((entries) => {
+            for (const e of entries) if (e.isIntersecting) setCurrent(Number(e.target.dataset.idx));
+        }, { rootMargin: "-45% 0px -45% 0px" });
+        more = new IntersectionObserver((en) => { if (en[0].isIntersecting && shown < total) addChunk(); }, { rootMargin: "600px" });
+        $("#mg-more-btn").addEventListener("click", () => addChunk());
+        const start = current;
+        addChunk(start + 1);
+        more.observe($("#mg-more"));
+        $(".mg-pages", body).addEventListener("click", (e) => { const box = e.target.closest(".mg-box"); if (box) box.classList.toggle("peek"); });
+        if (start > 1) setTimeout(() => $(`.mg-page[data-idx="${start}"]`, body)?.scrollIntoView(), 60);
+    }
+
+    function applyMode() {
+        io?.disconnect(); more?.disconnect(); io = more = null;
+        $$(".mg-mode [data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === mode)));
+        $(".manga").classList.toggle("is-page", mode === "page");
+        if (mode === "page") pageMode(); else scrollMode();
+    }
+    $$(".mg-mode [data-mode]").forEach((x) => x.addEventListener("click", () => {
+        if (mode === x.dataset.mode) return;
+        mode = x.dataset.mode; store.set("manga.mode", mode); applyMode(); window.scrollTo(0, 0);
+    }));
+    const liteBtn = () => $("#mg-lite").setAttribute("aria-pressed", String(lite));
+    liteBtn();
+    $("#mg-lite").addEventListener("click", () => {
+        lite = !lite; store.set("manga.lite", lite); liteBtn();
+        toast(t(lite ? "media.lite_on" : "media.lite_off"), "ok");
+        applyMode();
+    });
+    const onKey = (e) => {
+        if (mode !== "page" || e.target.closest("input, select, textarea")) return;
+        if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); showPage(current + 1, 1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(current - 1, -1); }
+    };
+    document.addEventListener("keydown", onKey);
+
+    async function loadLang() {
+        const sel = $("#mg-lang").value;
+        if (sel !== "orig") {
+            lang = sel; store.set("manga.lang", lang);
+            translations = await api(`/api/books/${b.id}/translations?lang=${lang}`).catch(() => ({}));
+        }
+        paint();
     }
     $("#mg-lang").value = store.get("manga.view", "tr") === "orig" ? "orig" : lang;
     $("#mg-lang").addEventListener("change", () => { store.set("manga.view", $("#mg-lang").value === "orig" ? "orig" : "tr"); loadLang(); });
@@ -365,48 +495,31 @@ async function mangaReader(view, b, params) {
         if (!Oqu.requireLogin()) return;
         const btn = $("#mg-ai");
         btn.disabled = true;
-        const todo = $$(".mg-page").filter((f) => !translations[f.dataset.pid]);
+        // Сначала страница, которую человек читает сейчас, потом остальные.
+        const todo = pages.filter((p) => !translations[p.id]).sort((a, c) => (a.idx === current ? -1 : c.idx === current ? 1 : a.idx - c.idx));
         let k = 0;
-        for (const fig of todo) {
+        for (const p of todo) {
             k += 1;
             $("span", btn).textContent = t("media.translating", { k, n: todo.length });
-            fig.classList.add("mg-busy");
+            const fig = $(`.mg-page[data-pid="${p.id}"]`, body);
+            fig?.classList.add("mg-busy");
             try {
-                translations[fig.dataset.pid] = await api(`/api/manga/pages/${fig.dataset.pid}/translate`, { method: "POST", body: { lang } });
-                render();
-            } catch (e) { toastError(e); fig.classList.remove("mg-busy"); break; }
-            fig.classList.remove("mg-busy");
+                translations[p.id] = await api(`/api/manga/pages/${p.id}/translate`, { method: "POST", body: { lang } });
+                paint();
+            } catch (e) { toastError(e); fig?.classList.remove("mg-busy"); break; }
+            $(`.mg-page[data-pid="${p.id}"]`, body)?.classList.remove("mg-busy");
         }
         $("span", btn).textContent = t("media.ai_translate");
-        render();
-    });
-    // Длинное нажатие на рамку — показать оригинальную реплику.
-    $("#mg-pages").addEventListener("click", (e) => {
-        const box = e.target.closest(".mg-box");
-        if (box) box.classList.toggle("peek");
+        paint();
     });
     window.addEventListener("resize", fitAll);
+    applyMode();
     await loadLang();
-
-    // Прогресс: какая страница на экране; место сохраняется.
-    const total = pages.length;
-    let current = 1;
-    const saveProgress = Oqu.debounce(() => {
-        store.set("progress." + b.id + ".manga", current);
-        if (u) api(`/api/me/progress/${b.id}`, { method: "PUT", body: { position: current } }).catch(() => {});
-    }, 1200);
-    const io = new IntersectionObserver((entries) => {
-        for (const e of entries) if (e.isIntersecting) {
-            current = Number(e.target.dataset.idx);
-            $("#mg-pos").textContent = t("media.page_of", { k: current, n: total });
-            $("#mg-progress").style.setProperty("--p", (current / total) * 100 + "%");
-            saveProgress();
-        }
-    }, { rootMargin: "-45% 0px -45% 0px" });
-    $$(".mg-page").forEach((f) => io.observe(f));
-    const start = Number(params.get("page")) || b.position || store.get("progress." + b.id + ".manga", 1);
-    if (start > 1) setTimeout(() => $(`.mg-page[data-idx="${start}"]`)?.scrollIntoView(), 60);
-    const stop = () => { io.disconnect(); window.removeEventListener("resize", fitAll); window.removeEventListener("hashchange", stop); };
+    const stop = () => {
+        io?.disconnect(); more?.disconnect();
+        window.removeEventListener("resize", fitAll); document.removeEventListener("keydown", onKey);
+        window.removeEventListener("hashchange", stop);
+    };
     window.addEventListener("hashchange", stop);
 }
 
@@ -430,13 +543,14 @@ function fitBox(box) {
 const SCENE_IDS = Object.keys(SCENES);
 
 function editorHtml(book) {
-    if (!book) return `<div class="card section"><h2>${icon("play")} ${esc(t("media.editor_title"))}</h2><p class="muted small">${esc(t("media.after_save"))}</p></div>`;
-    return `${book.kind === "manga" ? `<div class="card section" id="ed-manga"><h2>${icon("image")} ${esc(t("media.pages_title"))}</h2>
-        <p class="muted small">${esc(t("media.pages_hint"))}</p>
+    const head = (n, ic, title, hint) => `<header class="ed-step-head"><span class="ed-num ok">${n}</span>
+        <div><h2>${icon(ic)} ${esc(t(title))}</h2><p class="muted small">${esc(t(hint))}</p></div></header>`;
+    if (!book) return `<section class="card ed-step ed-soon">${head(6, "play", "media.editor_title", "media.after_save")}</section>`;
+    return `${book.kind === "manga" ? `<section class="card ed-step" id="ed-manga">${head(3, "image", "media.pages_title", "media.pages_hint")}
         <div class="mg-thumbs" id="mg-thumbs"></div>
-        <label class="drop">${icon("upload")}<div id="mg-up-name">${esc(t("media.pages_load"))}</div><input type="file" id="mg-files" accept="image/png,image/jpeg,image/webp" multiple></label></div>` : ""}
-      <div class="card section" id="ed-trailer"><h2>${icon("play")} ${esc(t("media.editor_title"))}</h2>
-        <p class="muted small">${esc(t("media.editor_hint"))}</p>
+        <label class="drop drop-big" data-drop>${icon("upload")}<b id="mg-up-name">${esc(t("media.pages_drop"))}</b><small class="muted">${esc(t("media.pages_formats"))}</small>
+          <input type="file" id="mg-files" accept="image/png,image/jpeg,image/webp,application/pdf" multiple></label></section>` : ""}
+      <section class="card ed-step" id="ed-trailer">${head(5, "play", "media.editor_title", "media.editor_hint")}
         <div id="tr-rows"></div>
         <div class="btn-row" style="margin-top:10px">
           <button type="button" class="btn sm" id="tr-add">${icon("plus")}${esc(t("media.scene_add"))}</button>
@@ -445,7 +559,7 @@ function editorHtml(book) {
           <button type="button" class="btn sm" id="tr-preview">${icon("play")}${esc(t("media.preview"))}</button>
           <button type="button" class="btn sm primary" id="tr-save">${esc(t("media.trailer_save"))}</button>
           <button type="button" class="btn sm ghost" id="tr-del" ${book.has_trailer ? "" : "hidden"}>${icon("trash")}${esc(t("common.delete"))}</button>
-        </div><small class="hint" id="tr-ai-note"></small></div>`;
+        </div><small class="hint" id="tr-ai-note"></small></section>`;
 }
 
 async function bindEditor(book) {
@@ -540,6 +654,17 @@ async function bindEditor(book) {
         // Файлы загружаются по порядку имён: 001.png, 002.png, …
         const files = [...e.target.files].sort((a, c) => a.name.localeCompare(c.name, undefined, { numeric: true }));
         e.target.value = "";
+        // PDF целиком: сервер сам превратит каждую страницу в картинку.
+        const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+        if (pdf) {
+            $("#mg-up-name").textContent = t("media.pdf_converting");
+            const fd = new FormData(); fd.append("file", pdf);
+            try { toast((await api(`/api/books/${book.id}/pages/pdf`, { method: "POST", form: fd })).detail, "ok"); }
+            catch (err) { toastError(err); }
+            $("#mg-up-name").textContent = t("media.pages_drop");
+            thumbs();
+            return;
+        }
         let k = 0;
         for (const f of files) {
             k += 1;
@@ -549,7 +674,7 @@ async function bindEditor(book) {
             try { await api(`/api/books/${book.id}/pages`, { method: "POST", form: fd }); }
             catch (err) { toastError(err); break; }
         }
-        $("#mg-up-name").textContent = t("media.pages_load");
+        $("#mg-up-name").textContent = t("media.pages_drop");
         toast(t("media.pages_done"), "ok");
         thumbs();
     });

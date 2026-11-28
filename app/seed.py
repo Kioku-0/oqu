@@ -27,7 +27,7 @@ import zlib
 from datetime import timedelta
 from typing import Optional
 
-from app import service
+from app import imaging, service
 from app.db import connect
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -820,11 +820,17 @@ def add_demo_media(db, author) -> dict:
             src = os.path.join(DEMO_DIR, "manga", page["file"])
             shutil.copyfile(src, os.path.join(folder, name))
             with open(src, "rb") as fh:
-                head = fh.read(24)
-            width = int.from_bytes(head[16:20], "big")
-            height = int.from_bytes(head[20:24], "big")
+                raw = fh.read()
+            width = int.from_bytes(raw[16:20], "big")
+            height = int.from_bytes(raw[20:24], "big")
+            # Лёгкая копия для режима «Экономия трафика» (если есть Pillow).
+            lite_data, lite = imaging.make_lite(raw), None
+            if lite_data:
+                lite = secrets.token_hex(16) + ".jpg"
+                with open(os.path.join(folder, lite), "wb") as fh:
+                    fh.write(lite_data)
             pid = service.add_manga_page(db, "editor", manga_id, name, width,
-                                         height)
+                                         height, lite_name=lite)
             for lang in ("ru", "kk", "en"):
                 boxes = [{**{k: b[k] for k in ("x", "y", "w", "h", "src",
                                                "shape")},
@@ -852,6 +858,31 @@ def add_demo_media(db, author) -> dict:
     return done
 
 
+def add_missing_lite(db) -> int:
+    """Лёгкие копии для страниц, загруженных до появления «Экономии
+    трафика». Возвращает, сколько копий сделано."""
+    folder = os.path.join(os.path.dirname(DB_PATH), "uploads", "images")
+    made = 0
+    rows = db.execute("SELECT id, file_name FROM manga_pages WHERE "
+                      "lite_name IS NULL").fetchall()
+    for row in rows:
+        try:
+            with open(os.path.join(folder, row["file_name"]), "rb") as fh:
+                lite_data = imaging.make_lite(fh.read())
+        except OSError:
+            continue
+        if not lite_data:
+            continue
+        lite = secrets.token_hex(16) + ".jpg"
+        with open(os.path.join(folder, lite), "wb") as fh:
+            fh.write(lite_data)
+        db.execute("UPDATE manga_pages SET lite_name = ? WHERE id = ?",
+                   (lite, row["id"]))
+        made += 1
+    db.commit()
+    return made
+
+
 def seed_media() -> None:
     """Трейлеры, манга и тег «демо» в уже наполненную базу (сервер):
     ``python -m app.seed --media``."""
@@ -864,6 +895,7 @@ def seed_media() -> None:
             print("Нет владельца или редактора — сначала создайте базу.")
             return
         print("Добавлено:", add_demo_media(db, author))
+        print("Лёгких копий страниц:", add_missing_lite(db))
     finally:
         db.close()
 

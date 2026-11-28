@@ -342,6 +342,7 @@ class MangaPageOut(BaseModel):
     id: int
     idx: int
     url: str
+    lite_url: str = ""          # лёгкая копия для слабого интернета
     width: int
     height: int
     langs: list[str]

@@ -122,6 +122,74 @@ def test_manga_page_files_listed_for_deletion(db, author, manga):
     assert sorted(service.book_files(db, manga)) == ["p1.png", "p2.png"]
 
 
+def test_lite_copy_listed_and_deleted(db, author, manga):
+    pid = service.add_manga_page(db, author, manga, "p.png", 800, 1200,
+                                 lite_name="p_lite.jpg")
+    assert service.list_manga_pages(db, manga)[0]["lite_name"] == \
+        "p_lite.jpg"
+    assert sorted(service.book_files(db, manga)) == ["p.png", "p_lite.jpg"]
+    assert service.delete_manga_page(db, author, pid) == \
+        ["p.png", "p_lite.jpg"]
+
+
+# --- Картинки: лёгкие копии и PDF в страницы ---------------------------------
+def _png(width, height):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 50, 50)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _pdf(pages):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    imgs = [Image.new("RGB", (400, 600), (i * 40, 90, 160))
+            for i in range(pages)]
+    imgs[0].save(buf, "PDF", save_all=True, append_images=imgs[1:])
+    return buf.getvalue()
+
+
+def test_missing_lite_copies_are_made(db, author, manga, tmp_path,
+                                      monkeypatch):
+    pytest.importorskip("PIL")
+    monkeypatch.setattr(seed, "DB_PATH", str(tmp_path / "x.sqlite"))
+    folder = tmp_path / "uploads" / "images"
+    folder.mkdir(parents=True)
+    (folder / "big.png").write_bytes(_png(1600, 2400))
+    service.add_manga_page(db, author, manga, "big.png", 1600, 2400)
+    assert seed.add_missing_lite(db) == 1
+    lite = service.list_manga_pages(db, manga)[0]["lite_name"]
+    assert lite and (folder / lite).exists()
+    assert seed.add_missing_lite(db) == 0          # второй раз — нечего
+
+
+def test_make_lite_shrinks_big_page():
+    from app import imaging
+    pytest.importorskip("PIL")
+    lite = imaging.make_lite(_png(1600, 2400))
+    from PIL import Image
+    import io
+    assert Image.open(io.BytesIO(lite)).width == imaging.LITE_WIDTH
+    assert imaging.make_lite(_png(300, 400)) is None     # и так маленькая
+    assert imaging.make_lite(b"not an image") is None
+
+
+def test_pdf_becomes_pages():
+    from app import imaging
+    pytest.importorskip("pypdfium2")
+    data = _pdf(3)
+    assert imaging.pdf_page_count(data) == 3
+    pages = list(imaging.pdf_to_pages(data, max_pages=2))
+    assert len(pages) == 2
+    jpeg, width, height = pages[0]
+    assert jpeg.startswith(b"\xff\xd8") and width == imaging.PAGE_WIDTH
+    assert height == 1800          # пропорции страницы сохранены
+    with pytest.raises(ValueError):
+        imaging.pdf_page_count(b"%PDF-broken")
+
+
 def test_page_needs_size_and_rights(db, author, manga):
     with pytest.raises(service.ValidationError):
         service.add_manga_page(db, author, manga, "a.png", 0, 100)
@@ -164,7 +232,10 @@ def test_demo_media_added_once(db, tmp_path, monkeypatch):
     pages = service.list_manga_pages(db, manga_id)
     assert len(pages) == 4 and all(p["langs"] == ["en", "kk", "ru"]
                                    for p in pages)
-    assert len(os.listdir(tmp_path / "uploads" / "images")) == 4
+    files = os.listdir(tmp_path / "uploads" / "images")
+    # 4 страницы + их лёгкие копии (если стоит Pillow).
+    assert len([f for f in files if f.endswith(".png")]) == 4
+    assert len(files) in (4, 8)
     assert seed.DEMO_TAG in service.book_tags(db, manga_id)
     assert seed.add_demo_media(db, editor) == {"trailers": 0, "manga": 0,
                                                "tagged": 0}

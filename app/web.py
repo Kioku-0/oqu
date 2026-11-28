@@ -40,7 +40,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from app import __version__, ai, i18n, schemas, security, service
+from app import __version__, ai, i18n, imaging, schemas, security, service
 from app.db import connect
 
 # --- Конфигурация (всё, что зависит от сервера, — через окружение) ---------
@@ -1105,7 +1105,29 @@ def _image_size(data: bytes) -> tuple[int, int]:
 
 
 def _page_out(page: dict) -> dict:
-    return {**page, "url": f"/media/{page['file_name']}"}
+    """Адрес страницы и её лёгкой копии (если нет — та же страница)."""
+    lite = page.get("lite_name") or page["file_name"]
+    return {**page, "url": f"/media/{page['file_name']}",
+            "lite_url": f"/media/{lite}"}
+
+
+def _store_manga_page(db: sqlite3.Connection, user: sqlite3.Row,
+                      book_id: int, data: bytes, ext: str, width: int,
+                      height: int) -> int:
+    """Сохранить страницу + лёгкую копию; при ошибке убрать файлы."""
+    name = _save_upload("images", data, ext)
+    lite_data = imaging.make_lite(data)
+    lite = _save_upload("images", lite_data, ".jpg") if lite_data else None
+    try:
+        return service.add_manga_page(db, user, book_id, name, width,
+                                      height, lite_name=lite)
+    except service.ServiceError:
+        _remove_upload("images", name)
+        _remove_upload("images", lite)
+        raise
+
+
+MAX_PDF_PAGES_PER_UPLOAD = 80   # больше — частями (сервер маленький)
 
 
 @app.get("/api/books/{book_id}/pages", response_model=list[
@@ -1130,17 +1152,50 @@ async def upload_manga_page(book_id: int, request: Request,
     data = await _read_limited(file, MAX_MANGA_PAGE_BYTES)
     ext = _image_ext(data)
     width, height = _image_size(data)
-    name = _save_upload("images", data, ext)
-    try:
-        page_id = service.add_manga_page(db, user, book_id, name, width,
-                                         height)
-    except service.ServiceError:
-        _remove_upload("images", name)
-        raise
+    page_id = _store_manga_page(db, user, book_id, data, ext, width, height)
     audit(db, request, user["id"], "manga_page", f"#{book_id}")
     page = next(p for p in service.list_manga_pages(db, book_id)
                 if p["id"] == page_id)
     return _page_out(page)
+
+
+@app.post("/api/books/{book_id}/pages/pdf", tags=["Манга"],
+          summary="Загрузить мангу одним PDF: каждая страница станет "
+                  "картинкой (для перевода)")
+def upload_manga_pdf(book_id: int, request: Request,
+                     file: UploadFile = File(...),
+                     user: sqlite3.Row = Depends(require_user),
+                     db: sqlite3.Connection = Depends(get_db)):
+    book = service.get_book(db, book_id)
+    service.require_book_rights(user, book, "book.edit", "book.edit_own")
+    if book["kind"] != "manga":
+        raise service.ValidationError("PDF в страницы — только для манги")
+    data = file.file.read(MAX_PDF_BYTES + 1)
+    if len(data) > MAX_PDF_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            "Файл больше 40 МБ")
+    if not data.startswith(b"%PDF-"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Нужен файл PDF")
+    try:
+        total = imaging.pdf_page_count(data)
+        added = 0
+        for jpeg, width, height in imaging.pdf_to_pages(
+                data, MAX_PDF_PAGES_PER_UPLOAD):
+            _store_manga_page(db, user, book_id, jpeg, ".jpg", width, height)
+            added += 1
+    except imaging.ImagingUnavailableError:
+        raise service.AIUnavailableError(
+            "Загрузка PDF-манги не настроена на сервере "
+            "(нужны пакеты pypdfium2 и Pillow)") from None
+    except ValueError as exc:
+        raise service.ValidationError(str(exc)) from None
+    audit(db, request, user["id"], "manga_pdf",
+          f"#{book_id}: {added} стр. из PDF")
+    skipped = max(0, total - added)
+    return {"added": added, "total": total, "skipped": skipped,
+            "detail": f"Добавлено страниц: {added}" + (
+                f". Ещё {skipped} не поместились: загрузите их отдельным "
+                "PDF" if skipped else "")}
 
 
 @app.delete("/api/manga/pages/{page_id}", response_model=schemas.Message,
@@ -1148,8 +1203,8 @@ async def upload_manga_page(book_id: int, request: Request,
 def delete_manga_page(page_id: int, request: Request,
                       user: sqlite3.Row = Depends(require_user),
                       db: sqlite3.Connection = Depends(get_db)):
-    name = service.delete_manga_page(db, user, page_id)
-    _remove_upload("images", name)
+    for name in service.delete_manga_page(db, user, page_id):
+        _remove_upload("images", name)
     audit(db, request, user["id"], "manga_page_delete", f"#{page_id}")
     return {"detail": "Страница удалена"}
 

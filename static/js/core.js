@@ -381,8 +381,7 @@ function renderChrome() {
     const items = navItems();
     $("#mainnav").innerHTML = items.map((i) =>
         `<a href="${i.href}" class="${i.match.test(hash) ? "active" : ""}">${icon(i.icon)}<span>${esc(t(i.key))}</span></a>`).join("")
-        + (can("book.add") ? `<a href="#/books/new" class="${/^#\/books\/new$/.test(hash) ? "active" : ""}">${icon("plus")}<span>${esc(t("nav.add_book"))}</span></a>
-            <a href="#/books/new?kind=manga" class="${/^#\/books\/new\?kind=manga/.test(hash) ? "active" : ""}">${icon("image")}<span>${esc(t("nav.add_manga"))}</span></a>` : "");
+        + (can("book.add") ? `<a href="#/books/new" class="${/^#\/books\/new/.test(hash) ? "active" : ""}">${icon("plus")}<span>${esc(t("nav.add_any"))}</span></a>` : "");
 
     // Нижняя панель на телефоне: 5 главных разделов. Вход и профиль —
     // в шапке справа сверху (как на большинстве сайтов), здесь их нет.
@@ -436,8 +435,7 @@ function toggleAccountMenu(e) {
         <div class="menu-head"><b>${esc(u.display_name || u.username)}</b><div class="small muted">@${esc(u.username)} · ${esc(t("role." + u.role))}</div></div>
         <a href="#/profile">${icon("user")}${esc(t("nav.profile"))}</a>
         <a href="#/shelf">${icon("bookmark")}${esc(t("nav.shelf"))}</a>
-        ${can("book.add") ? `<a href="#/books/new">${icon("plus")}${esc(t("nav.add_book"))}</a>
-          <a href="#/books/new?kind=manga">${icon("image")}${esc(t("nav.add_manga"))}</a>` : ""}
+        ${can("book.add") ? `<a href="#/books/new">${icon("plus")}${esc(t("nav.add_any"))}</a>` : ""}
         ${isStaff() ? `<a href="#/admin">${icon("shield")}${esc(t("nav.admin"))}</a>` : ""}
         <a href="#/profile/settings">${icon("settings")}${esc(t("profile.settings"))}</a>
         <button type="button" id="logout-btn">${icon("logout")}${esc(t("auth.logout"))}</button>`;
