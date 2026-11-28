@@ -1473,3 +1473,10 @@ img.tr-scene.tr-ai { object-fit: cover; background: #1c1b18; }
 .mg-ai-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .mg-ai-group[hidden] { display: none; }
 @media (max-width: 720px) { .mg-ai-group #mg-ai-redo span { display: none; } }
+
+/* Лента манги порциями: навигация «Предыдущие / Следующие» */
+.mg-portion-nav { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 14px 0; }
+.mg-portion-nav.top { padding-top: 4px; }
+.mg-portion-nav .mg-range { min-width: 9em; text-align: center; }
+.mg-chunk-row { padding-bottom: 18px; }
+@media (max-width: 520px) { .mg-portion-nav .btn span { font-size: .9em; } }

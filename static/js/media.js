@@ -472,56 +472,65 @@ async function mangaReader(view, b, params) {
         showPage(current);
     }
 
-    /* ----- Режим «Лентой»: страницы порциями по CHUNK, следующая порция
-       подгружается, когда долистали до конца. ----- */
+    /* ----- Режим «Лентой»: страницы порциями (по 5). На экране всегда
+       одна порция; «Следующие 5» заменяет её на следующую, а не дописывает
+       ниже — так «Перевести эти» переводит ровно ту порцию, что видно. ----- */
     // Сколько страниц ленты показывать за раз: 5 по умолчанию, читатель
     // может вписать своё число (1–50), оно запоминается.
     let chunk = Math.min(50, Math.max(1, Number(store.get("manga.chunk", 5)) || 5));
-    let shown = 0, io = null, more = null;
-    function addChunk(upto) {
-        const to = Math.min(total, Math.max(upto || 0, shown + chunk));
+    let from = 1, io = null;
+    const portionStart = (k) => Math.floor((k - 1) / chunk) * chunk + 1;
+    function showPortion(start, focus) {
+        from = Math.min(total, Math.max(1, start));
+        const to = Math.min(total, from + chunk - 1);
+        io?.disconnect();
         const list = $(".mg-pages", body);
-        list.insertAdjacentHTML("beforeend", pages.slice(shown, to).map((p) => figHtml(p, true)).join(""));
-        $$(".mg-page", list).slice(shown).forEach((f) => io.observe(f));
-        shown = to;
-        $("#mg-more").hidden = shown >= total;
-        $("#mg-more-left").textContent = t("media.more_left", { n: total - shown });
-        $("#mg-end").hidden = shown < total;
+        list.innerHTML = pages.slice(from - 1, to).map((p, i) => figHtml(p, i > 1)).join("");
+        $$(".mg-page", list).forEach((f) => io.observe(f));
+        const range = t("media.chunk_range", { a: from, b: to, n: total });
+        $$(".mg-range", body).forEach((x) => { x.textContent = range; });
+        $$("[data-portion='prev']", body).forEach((x) => { x.disabled = from <= 1; });
+        $$("[data-portion='next']", body).forEach((x) => { x.disabled = to >= total; });
+        $("#mg-end").hidden = to < total;
+        setCurrent(focus && focus >= from && focus <= to ? focus : from);
         paint();
+        const target = focus && focus > from ? $(`.mg-page[data-idx="${focus}"]`, body) : $(".mg-portion-nav", body);
+        setTimeout(() => (target ? target.scrollIntoView() : window.scrollTo(0, 0)), 40);
+        // Заранее скачать первую страницу следующей порции.
+        const next = byIdx(to + 1);
+        if (next) new Image().src = src(next);
     }
+    const portionNav = (top) => `<div class="mg-portion-nav${top ? " top" : ""}">
+        <button class="btn" data-portion="prev">${icon("left")}<span>${esc(t("media.prev_chunk", { n: chunk }))}</span></button>
+        <span class="mg-range muted small"></span>
+        <button class="btn primary" data-portion="next"><span>${esc(t("media.next_chunk", { n: chunk }))}</span>${icon("right")}</button></div>`;
     function scrollMode() {
-        body.innerHTML = `<div class="mg-pages"></div>
-            <div class="mg-more" id="mg-more">
-              <div class="mg-more-row"><button class="btn primary" id="mg-more-btn">${esc(t("media.more_btn"))}</button>
-                <label class="mg-chunk">${esc(t("media.chunk"))}
-                  <input class="input" type="number" id="mg-chunk" min="1" max="50" value="${chunk}"></label></div>
-              <small class="muted" id="mg-more-left"></small></div>`;
-        shown = 0;
+        body.innerHTML = `${portionNav(true)}<div class="mg-pages"></div>${portionNav(false)}
+            <div class="mg-more-row mg-chunk-row"><label class="mg-chunk">${esc(t("media.chunk"))}
+              <input class="input" type="number" id="mg-chunk" min="1" max="50" value="${chunk}"></label></div>`;
         io = new IntersectionObserver((entries) => {
             for (const e of entries) if (e.isIntersecting) setCurrent(Number(e.target.dataset.idx));
         }, { rootMargin: "-45% 0px -45% 0px" });
-        // Сама подгрузка, когда долистали, — только если читатель не
-        // выключил её (оставил кнопку). На слабом интернете удобнее кнопкой.
-        more = new IntersectionObserver((en) => { if (en[0].isIntersecting && shown < total && store.get("manga.autoload", true)) addChunk(); }, { rootMargin: "300px" });
-        $("#mg-more-btn").addEventListener("click", () => addChunk());
+        $$("[data-portion]", body).forEach((x) => x.addEventListener("click", () =>
+            showPortion(x.dataset.portion === "next" ? from + chunk : from - chunk)));
         $("#mg-chunk").addEventListener("change", (e) => {
             chunk = Math.min(50, Math.max(1, Math.round(Number(e.target.value)) || 5));
             e.target.value = chunk;
             store.set("manga.chunk", chunk);
             toast(t("media.chunk_set", { n: chunk }), "ok");
+            const keep = current;
+            scrollMode();
+            showPortion(portionStart(keep), keep);
         });
-        const start = current;
-        addChunk(start + 1);
-        more.observe($("#mg-more"));
         $(".mg-pages", body).addEventListener("click", (e) => { const box = e.target.closest(".mg-box"); if (box) box.classList.toggle("peek"); });
-        if (start > 1) setTimeout(() => $(`.mg-page[data-idx="${start}"]`, body)?.scrollIntoView(), 60);
     }
 
     function applyMode() {
-        io?.disconnect(); more?.disconnect(); io = more = null;
+        io?.disconnect(); io = null;
         $$(".mg-mode [data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === mode)));
         $(".manga").classList.toggle("is-page", mode === "page");
-        if (mode === "page") pageMode(); else scrollMode();
+        if (mode === "page") pageMode();
+        else { scrollMode(); showPortion(portionStart(current), current); }
     }
     $$(".mg-mode [data-mode]").forEach((x) => x.addEventListener("click", () => {
         if (mode === x.dataset.mode) return;
@@ -539,8 +548,7 @@ async function mangaReader(view, b, params) {
     function goToPage(k) {
         k = Math.min(total, Math.max(1, k));
         if (mode === "page") { showPage(k); window.scrollTo(0, 0); return; }
-        if (k > shown) addChunk(k);
-        $(`.mg-page[data-idx="${k}"]`, body)?.scrollIntoView({ behavior: "smooth" });
+        showPortion(portionStart(k), k);
     }
     async function openMarks() {
         if (!Oqu.requireLogin()) return;

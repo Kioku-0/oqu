@@ -726,5 +726,8 @@
   "media.ai_all_q": "Translate {n} pages?",
   "media.ai_all_text": "This takes a few minutes and uses part of the free daily AI limit. You can translate as you read with “Translate these”.",
   "media.ai_redo": "Redo",
-  "media.ai_redo_hint": "Translate the current page again — if the AI missed a line."
+  "media.ai_redo_hint": "Translate the current page again — if the AI missed a line.",
+  "media.prev_chunk": "Previous {n}",
+  "media.next_chunk": "Next {n}",
+  "media.chunk_range": "Pages {a}–{b} of {n}"
 }
