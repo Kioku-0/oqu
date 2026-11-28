@@ -1028,7 +1028,7 @@ route(/^\/profile(?:\/(\w+))?$/, async (view, [tab = "overview"]) => {
       <section class="section"><div class="section-head"><h2>${esc(t("home.continue"))}</h2></div>
         ${s.continue.length ? `<div class="continue-grid">${s.continue.map(continueCard).join("")}</div>` : `<p class="muted">${esc(t("profile.no_continue"))}</p>`}</section>
       <section class="section"><div class="section-head"><h2>${esc(t("reader.bookmarks"))}</h2></div>
-        ${s.bookmarks.length ? `<div class="mark-list">${s.bookmarks.map((m) => `<a class="mark-item" href="#/read/${m.book_id}" style="color:inherit;text-decoration:none">
+        ${s.bookmarks.length ? `<div class="mark-list">${s.bookmarks.map((m) => `<a class="mark-item" href="#/read/${m.book_id}?page=${m.position}" style="color:inherit;text-decoration:none">
           ${icon("bookmark")}<div><b>${esc(m.title)}</b> <span class="small muted">${esc(fmtAgo(m.created_at))}</span><div class="small">${esc(m.note || "—")}</div></div></a>`).join("")}</div>`
         : `<p class="muted">${esc(t("reader.no_marks"))}</p>`}</section>`;
 }, { auth: true });

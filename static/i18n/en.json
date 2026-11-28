@@ -647,7 +647,7 @@
   "scene.space": "Stars and dreams",
   "media.ai_drawn": "Drawn by AI",
   "media.ai_redraw": "Draw with AI",
-  "media.ai_working": "AI is working… (up to a minute)",
+  "media.ai_working": "AI is working… (usually under a minute, at most 3)",
   "media.ai_drawn_done": "AI drew the scenes",
   "media.choose_kind": "What are you publishing?",
   "media.new_pages_hint": "Page images ordered by name (001, 002…) or a single PDF.",
@@ -704,5 +704,17 @@
   "media.page_tip": "Tap the right half of the page for next, the left half for back. The ← → keys work too.",
   "media.more": "Show {n} more pages",
   "media.pdf_progress": "PDF: {k} of {n} pages done…",
-  "media.pdf_done": "Pages added from the PDF: {n}"
+  "media.pdf_done": "Pages added from the PDF: {n}",
+  "media.ai_pause": "Google asks for a pause: {s} s (page {k} of {n})",
+  "media.zoom": "Zoom",
+  "media.zoom_in": "Zoom in",
+  "media.zoom_out": "Zoom out",
+  "media.zoom_reset": "Normal size",
+  "media.more_btn": "Show more",
+  "media.more_left": "Pages left: {n}",
+  "media.chunk": "Pages at a time:",
+  "media.chunk_set": "Now {n} pages at a time",
+  "media.mark_note_ph": "Note (optional)",
+  "media.mark_add": "Bookmark page {n}",
+  "media.mark_added": "Page {n} bookmarked"
 }

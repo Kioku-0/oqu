@@ -960,18 +960,45 @@ _trailer_jobs: dict[int, dict] = {}
 _jobs_lock = threading.Lock()
 
 
+def _manga_samples(db: sqlite3.Connection, book_id: int,
+                   count: int = 4) -> list[tuple[bytes, str]]:
+    """Несколько страниц манги (начало, середина, конец) для ИИ: у манги
+    нет текста, поэтому трейлер делается по самим страницам. Берутся
+    лёгкие копии — они меньше и быстрее отправляются."""
+    pages = service.list_manga_pages(db, book_id)
+    if not pages:
+        return []
+    picks = sorted({round(i * (len(pages) - 1) / max(1, count - 1))
+                    for i in range(count)})
+    result = []
+    for i in picks:
+        name = pages[i].get("lite_name") or pages[i]["file_name"]
+        try:
+            with open(os.path.join(UPLOAD_DIR, "images",
+                                   os.path.basename(name)), "rb") as fh:
+                data = fh.read()
+            mime = {".jpg": "image/jpeg", ".png": "image/png",
+                    ".webp": "image/webp"}[_image_ext(data)]
+        except (OSError, HTTPException):
+            continue
+        result.append((data, mime))
+    return result
+
+
 def _run_trailer_job(book_id: int, user_id: int, mode: str, ip: str) -> None:
     db = connect(DB_PATH)
     try:
         user = service.get_user(db, user_id)
         book = service.get_book(db, book_id)
+        images = (_manga_samples(db, book_id) if book["kind"] == "manga"
+                  else [])
         if mode == "generate":
             scenes = ai.generate_drawn_trailer(dict(book),
-                                               book["content"] or "")
+                                               book["content"] or "", images)
             source = "ai"
         else:
             current = service.get_trailer(db, book_id)
-            drawings = ai.draw_scenes(dict(book), current["scenes"])
+            drawings = ai.draw_scenes(dict(book), current["scenes"], images)
             if not any(drawings):
                 raise service.AIUnavailableError(
                     "ИИ не смог нарисовать сцены, попробуйте ещё раз")
@@ -1006,7 +1033,7 @@ def _start_trailer_job(book_id: int, request: Request, user: sqlite3.Row,
         job = _trailer_jobs.get(book_id)
         if job and job["state"] == "working":
             return job                           # уже идёт — не дублируем
-        _check_ai_rate(user["id"])
+        _check_ai_rate(user)
         job = {"state": "working", "mode": mode, "started": time.time()}
         _trailer_jobs[book_id] = job
     threading.Thread(target=_run_trailer_job, daemon=True,
@@ -1054,21 +1081,29 @@ def ai_status():
 # Манга и комиксы: страницы-картинки и автоперевод с любого языка
 # ===========================================================================
 MAX_MANGA_PAGE_BYTES = 8 * 1024 * 1024
-AI_RATE_LIMIT, AI_RATE_WINDOW = 40, 3600     # запросов к ИИ в час на человека
+# Свой предохранитель сайта поверх лимитов Google: бесплатных запросов к
+# Gemini несколько сотен в день на весь сайт, и один читатель не должен
+# потратить их все. Авторы и редакторы переводят свою мангу целиком —
+# им больше (манга на 100–200 страниц за час).
+AI_RATE_WINDOW = 3600
+AI_RATE_LIMITS = {"owner": 300, "editor": 300, "author": 200}
+AI_RATE_DEFAULT = 60
 _ai_hits: dict[int, deque] = defaultdict(deque)
 
 
-def _check_ai_rate(user_id: int) -> None:
-    """ИИ стоит денег: не больше AI_RATE_LIMIT запросов в час от одного
-    пользователя (готовые переводы отдаются без запроса к ИИ)."""
+def _check_ai_rate(user: sqlite3.Row) -> None:
+    """Не больше лимита запросов к ИИ в час от одного человека (готовые
+    переводы отдаются без запроса к ИИ и сюда не считаются)."""
     now = time.monotonic()
-    hits = _ai_hits[user_id]
+    limit = AI_RATE_LIMITS.get(user["role"], AI_RATE_DEFAULT)
+    hits = _ai_hits[user["id"]]
     while hits and now - hits[0] > AI_RATE_WINDOW:
         hits.popleft()
-    if len(hits) >= AI_RATE_LIMIT:
+    if len(hits) >= limit:
+        wait = int(AI_RATE_WINDOW - (now - hits[0])) + 1
         raise service.AccountLockedError(
-            "Слишком много запросов к ИИ, попробуйте позже",
-            retry_after=int(AI_RATE_WINDOW - (now - hits[0])) + 1)
+            f"Лимит сайта: не больше {limit} запросов к ИИ в час. "
+            f"Попробуйте через {max(1, wait // 60)} мин.", retry_after=wait)
     hits.append(now)
 
 
@@ -1237,7 +1272,7 @@ def translate_manga_page(page_id: int, data: schemas.TranslateIn,
     ready = service.get_page_translation(db, page_id, data.lang)
     if ready is not None:
         return ready            # перевод уже есть — ИИ не нужен
-    _check_ai_rate(user["id"])
+    _check_ai_rate(user)
     path = os.path.join(UPLOAD_DIR, "images",
                         os.path.basename(page["file_name"]))
     with open(path, "rb") as fh:

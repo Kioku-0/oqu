@@ -1450,3 +1450,21 @@ img.tr-scene.tr-ai { object-fit: cover; background: #1c1b18; }
     .ed-side .ed-preview .cover { width: 44px; font-size: 5px; padding: 8% 6%; }
     .ed-side .ed-preview .cover-title, .ed-side .ed-preview .cover-author, .ed-side .ed-preview .cover-flags { display: none; }
 }
+
+/* Манга «По странице»: свой масштаб вместо подгонки по высоте окна */
+.mg-stage-wrap { width: 100%; overflow-x: auto; display: grid; justify-items: center; }
+.mg-stage { width: calc(min(100%, 860px) * var(--z, 1)); max-width: none; }
+.mg-zoom { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--line); }
+.mg-zoom .icon-btn { width: 34px; height: 34px; }
+.mg-zoom-val { min-width: 52px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+/* Лента: «Показать ещё» + своё число страниц за раз */
+.mg-more { display: grid; justify-items: center; gap: 6px; }
+.mg-more-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.mg-chunk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.mg-chunk .input { width: 72px; min-height: 38px; text-align: center; }
+/* Закладки манги */
+.mg-mark-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 6px 0 14px; }
+@media (max-width: 720px) {
+    .mg-zoom { display: none; }        /* на телефоне — масштаб пальцами */
+    .mg-mark-add { grid-template-columns: 1fr; }
+}

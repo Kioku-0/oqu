@@ -647,7 +647,7 @@
   "scene.space": "Жұлдыздар, арман",
   "media.ai_drawn": "ЖИ салған",
   "media.ai_redraw": "ЖИ арқылы салу",
-  "media.ai_working": "ЖИ жұмыс істеуде… (бір минутқа дейін)",
+  "media.ai_working": "ЖИ жұмыс істеуде… (әдетте бір минутқа дейін, ең көбі 3)",
   "media.ai_drawn_done": "ЖИ көріністерді салды",
   "media.choose_kind": "Не жариялаймыз?",
   "media.new_pages_hint": "Беттердің суреттері атаулары бойынша (001, 002…) немесе бір PDF.",
@@ -704,5 +704,17 @@
   "media.page_tip": "Беттің оң жартысына басыңыз — әрі қарай, сол жартысына — артқа. ← → пернелері де істейді.",
   "media.more": "Тағы {n} бет көрсету",
   "media.pdf_progress": "PDF: {n} беттің {k}-і дайын…",
-  "media.pdf_done": "PDF-тен қосылған беттер: {n}"
+  "media.pdf_done": "PDF-тен қосылған беттер: {n}",
+  "media.ai_pause": "Google үзіліс сұрайды: {s} с ({n} беттің {k}-і)",
+  "media.zoom": "Масштаб",
+  "media.zoom_in": "Үлкенірек",
+  "media.zoom_out": "Кішірек",
+  "media.zoom_reset": "Қалыпты өлшем",
+  "media.more_btn": "Тағы көрсету",
+  "media.more_left": "Қалған беттер: {n}",
+  "media.chunk": "Бір реттегі беттер:",
+  "media.chunk_set": "Енді бір ретте {n} бет",
+  "media.mark_note_ph": "Жазба (міндетті емес)",
+  "media.mark_add": "{n}-бетке бетбелгі",
+  "media.mark_added": "{n}-бетке бетбелгі қосылды"
 }

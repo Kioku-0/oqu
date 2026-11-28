@@ -608,7 +608,7 @@
   "scene.space": "Звёзды, мечты",
   "media.ai_drawn": "Нарисовано ИИ",
   "media.ai_redraw": "Нарисовать ИИ",
-  "media.ai_working": "ИИ работает… (до минуты)",
+  "media.ai_working": "ИИ работает… (обычно до минуты, максимум 3)",
   "media.ai_drawn_done": "ИИ нарисовал сцены",
   "media.choose_kind": "Что публикуем?",
   "media.new_pages_hint": "Картинки страниц по порядку имён (001, 002…) или один PDF.",
@@ -665,5 +665,17 @@
   "media.page_tip": "Нажмите на правую половину страницы — дальше, на левую — назад. Работают и стрелки ← →.",
   "media.more": "Показать ещё {n} стр.",
   "media.pdf_progress": "PDF: готово {k} из {n} стр.…",
-  "media.pdf_done": "Из PDF добавлено страниц: {n}"
+  "media.pdf_done": "Из PDF добавлено страниц: {n}",
+  "media.ai_pause": "Google просит паузу: {s} с (стр. {k} из {n})",
+  "media.zoom": "Масштаб",
+  "media.zoom_in": "Крупнее",
+  "media.zoom_out": "Мельче",
+  "media.zoom_reset": "Обычный размер",
+  "media.more_btn": "Показать ещё",
+  "media.more_left": "Осталось страниц: {n}",
+  "media.chunk": "Страниц за раз:",
+  "media.chunk_set": "Теперь по {n} стр. за раз",
+  "media.mark_note_ph": "Заметка (необязательно)",
+  "media.mark_add": "Закладка на стр. {n}",
+  "media.mark_added": "Закладка на стр. {n} добавлена"
 }

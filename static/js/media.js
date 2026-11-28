@@ -334,6 +334,7 @@ async function mangaReader(view, b, params) {
           <button data-mode="page" title="${esc(t("media.mode_page_hint"))}">${icon("book")}<span>${esc(t("media.mode_page"))}</span></button>
           <button data-mode="scroll" title="${esc(t("media.mode_scroll_hint"))}">${icon("list")}<span>${esc(t("media.mode_scroll"))}</span></button></div>
         <button class="btn sm ghost mg-lite" id="mg-lite" title="${esc(t("media.lite_hint"))}">${icon("download")}<span>${esc(t("media.lite"))}</span></button>
+        <button class="icon-btn" id="mg-marks" title="${esc(t("reader.bookmarks"))}" aria-label="${esc(t("reader.bookmarks"))}">${icon("bookmark")}</button>
         <label class="mg-lang">${icon("translate")}<select class="select" id="mg-lang" aria-label="${esc(t("media.translation"))}">
           <option value="orig">${esc(t("media.original"))}</option>${TR_LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${esc(t("lang." + l))}</option>`).join("")}</select></label>
         <button class="btn sm" id="mg-ai" hidden>${icon("spark")}<span>${esc(t("media.ai_translate"))}</span></button>
@@ -399,15 +400,43 @@ async function mangaReader(view, b, params) {
         const next = byIdx(k + 1);
         if (next) new Image().src = src(next);
     }
+    // Свой масштаб страницы: 100% = по ширине читалки (до 860 px). Он не
+    // зависит от высоты окна, поэтому масштаб браузера (Ctrl +) теперь
+    // увеличивает страницу, а не уменьшает, как раньше.
+    let zoom = store.get("manga.zoom", 100);
+    const ZOOMS = [60, 75, 90, 100, 125, 150, 175, 200];
+    function applyZoom() {
+        const stage = $("#mg-stage");
+        if (!stage) return;
+        stage.style.setProperty("--z", zoom / 100);
+        $("#mg-zoom-val").textContent = zoom + "%";
+        $("#mg-zoom-out").disabled = zoom <= ZOOMS[0];
+        $("#mg-zoom-in").disabled = zoom >= ZOOMS[ZOOMS.length - 1];
+        requestAnimationFrame(fitAll);
+    }
+    function setZoom(step) {
+        const i = ZOOMS.indexOf(zoom);
+        zoom = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (i < 0 ? 3 : i) + step))];
+        store.set("manga.zoom", zoom);
+        applyZoom();
+    }
     function pageMode() {
         body.innerHTML = `<div class="mg-reader-page">
-            <div class="mg-stage" id="mg-stage"></div>
+            <div class="mg-stage-wrap"><div class="mg-stage" id="mg-stage"></div></div>
             <div class="mg-pager"><button class="btn" id="mg-prev">${icon("left")}<span>${esc(t("media.prev"))}</span></button>
               <span class="mg-count" id="mg-count"></span>
-              <button class="btn primary" id="mg-next"><span>${esc(t("media.next"))}</span>${icon("right")}</button></div>
+              <button class="btn primary" id="mg-next"><span>${esc(t("media.next"))}</span>${icon("right")}</button>
+              <span class="mg-zoom" role="group" aria-label="${esc(t("media.zoom"))}">
+                <button class="icon-btn" id="mg-zoom-out" title="${esc(t("media.zoom_out"))}">${icon("minus")}</button>
+                <button class="mg-zoom-val" id="mg-zoom-val" title="${esc(t("media.zoom_reset"))}"></button>
+                <button class="icon-btn" id="mg-zoom-in" title="${esc(t("media.zoom_in"))}">${icon("plus")}</button></span></div>
             <p class="small muted mg-tip">${esc(t("media.page_tip"))}</p></div>`;
         $("#mg-prev").addEventListener("click", () => showPage(current - 1, -1));
         $("#mg-next").addEventListener("click", () => showPage(current + 1, 1));
+        $("#mg-zoom-out").addEventListener("click", () => setZoom(-1));
+        $("#mg-zoom-in").addEventListener("click", () => setZoom(1));
+        $("#mg-zoom-val").addEventListener("click", () => { zoom = 100; store.set("manga.zoom", 100); applyZoom(); });
+        applyZoom();
         // Нажатие по правой половине картинки — вперёд, по левой — назад.
         $("#mg-stage").addEventListener("click", (e) => {
             const box = e.target.closest(".mg-box");
@@ -428,28 +457,42 @@ async function mangaReader(view, b, params) {
 
     /* ----- Режим «Лентой»: страницы порциями по CHUNK, следующая порция
        подгружается, когда долистали до конца. ----- */
-    const CHUNK = 8;
+    // Сколько страниц ленты показывать за раз: 5 по умолчанию, читатель
+    // может вписать своё число (1–50), оно запоминается.
+    let chunk = Math.min(50, Math.max(1, Number(store.get("manga.chunk", 5)) || 5));
     let shown = 0, io = null, more = null;
     function addChunk(upto) {
-        const to = Math.min(total, Math.max(upto || 0, shown + CHUNK));
+        const to = Math.min(total, Math.max(upto || 0, shown + chunk));
         const list = $(".mg-pages", body);
         list.insertAdjacentHTML("beforeend", pages.slice(shown, to).map((p) => figHtml(p, true)).join(""));
         $$(".mg-page", list).slice(shown).forEach((f) => io.observe(f));
         shown = to;
         $("#mg-more").hidden = shown >= total;
-        $("#mg-more-btn").textContent = t("media.more", { n: Math.min(CHUNK, total - shown) });
+        $("#mg-more-left").textContent = t("media.more_left", { n: total - shown });
         $("#mg-end").hidden = shown < total;
         paint();
     }
     function scrollMode() {
         body.innerHTML = `<div class="mg-pages"></div>
-            <div class="mg-more" id="mg-more"><button class="btn" id="mg-more-btn"></button></div>`;
+            <div class="mg-more" id="mg-more">
+              <div class="mg-more-row"><button class="btn primary" id="mg-more-btn">${esc(t("media.more_btn"))}</button>
+                <label class="mg-chunk">${esc(t("media.chunk"))}
+                  <input class="input" type="number" id="mg-chunk" min="1" max="50" value="${chunk}"></label></div>
+              <small class="muted" id="mg-more-left"></small></div>`;
         shown = 0;
         io = new IntersectionObserver((entries) => {
             for (const e of entries) if (e.isIntersecting) setCurrent(Number(e.target.dataset.idx));
         }, { rootMargin: "-45% 0px -45% 0px" });
-        more = new IntersectionObserver((en) => { if (en[0].isIntersecting && shown < total) addChunk(); }, { rootMargin: "600px" });
+        // Сама подгрузка, когда долистали, — только если читатель не
+        // выключил её (оставил кнопку). На слабом интернете удобнее кнопкой.
+        more = new IntersectionObserver((en) => { if (en[0].isIntersecting && shown < total && store.get("manga.autoload", true)) addChunk(); }, { rootMargin: "300px" });
         $("#mg-more-btn").addEventListener("click", () => addChunk());
+        $("#mg-chunk").addEventListener("change", (e) => {
+            chunk = Math.min(50, Math.max(1, Math.round(Number(e.target.value)) || 5));
+            e.target.value = chunk;
+            store.set("manga.chunk", chunk);
+            toast(t("media.chunk_set", { n: chunk }), "ok");
+        });
         const start = current;
         addChunk(start + 1);
         more.observe($("#mg-more"));
@@ -474,6 +517,42 @@ async function mangaReader(view, b, params) {
         toast(t(lite ? "media.lite_on" : "media.lite_off"), "ok");
         applyMode();
     });
+    /* ----- Закладки: страница + заметка; хранятся на сервере, видны и
+       в профиле. Позиция закладки манги — номер страницы. ----- */
+    function goToPage(k) {
+        k = Math.min(total, Math.max(1, k));
+        if (mode === "page") { showPage(k); window.scrollTo(0, 0); return; }
+        if (k > shown) addChunk(k);
+        $(`.mg-page[data-idx="${k}"]`, body)?.scrollIntoView({ behavior: "smooth" });
+    }
+    async function openMarks() {
+        if (!Oqu.requireLogin()) return;
+        const marks = await api(`/api/me/bookmarks?book_id=${b.id}`).catch(() => []);
+        const card = openModal(`<h2>${icon("bookmark")} ${esc(t("reader.bookmarks"))}</h2>
+            <form class="mg-mark-add" id="mg-mark-form">
+              <input class="input" name="note" maxlength="500" placeholder="${esc(t("media.mark_note_ph"))}">
+              <button class="btn primary">${icon("plus")}${esc(t("media.mark_add", { n: current }))}</button></form>
+            <div class="mark-list">${marks.length ? marks.sort((a, c) => a.position - c.position).map((m) => `<div class="mark-item">
+              <button class="go" data-go="${m.position}"><b>${esc(t("media.page_of", { k: m.position, n: total }))}</b>
+                <span class="small muted">${esc(Oqu.fmtAgo(m.created_at))}</span><div class="small">${esc(m.note || "—")}</div></button>
+              <button class="icon-btn" data-mdel="${m.id}" aria-label="${esc(t("common.delete"))}">${icon("trash", "i-sm")}</button></div>`).join("")
+                : `<p class="small muted">${esc(t("reader.no_marks"))}</p>`}</div>`);
+        $("#mg-mark-form", card).addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+                await api(`/api/me/bookmarks/${b.id}`, { method: "POST", body: { position: current, note: e.target.note.value.trim() } });
+                toast(t("media.mark_added", { n: current }), "ok");
+                closeModal();
+            } catch (err) { toastError(err); }
+        });
+        $$("[data-go]", card).forEach((x) => x.addEventListener("click", () => { closeModal(); goToPage(Number(x.dataset.go)); }));
+        $$("[data-mdel]", card).forEach((x) => x.addEventListener("click", async () => {
+            try { await api(`/api/me/bookmarks/${x.dataset.mdel}`, { method: "DELETE" }); x.closest(".mark-item").remove(); }
+            catch (err) { toastError(err); }
+        }));
+    }
+    $("#mg-marks").addEventListener("click", openMarks);
+
     const onKey = (e) => {
         if (mode !== "page" || e.target.closest("input, select, textarea")) return;
         if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); showPage(current + 1, 1); }
@@ -503,10 +582,27 @@ async function mangaReader(view, b, params) {
             $("span", btn).textContent = t("media.translating", { k, n: todo.length });
             const fig = $(`.mg-page[data-pid="${p.id}"]`, body);
             fig?.classList.add("mg-busy");
-            try {
-                translations[p.id] = await api(`/api/manga/pages/${p.id}/translate`, { method: "POST", body: { lang } });
-                paint();
-            } catch (e) { toastError(e); fig?.classList.remove("mg-busy"); break; }
+            let tries = 0, failed = false;
+            while (true) {
+                try {
+                    translations[p.id] = await api(`/api/manga/pages/${p.id}/translate`, { method: "POST", body: { lang } });
+                    paint();
+                    break;
+                } catch (e) {
+                    // Google попросил паузу (лимит запросов в минуту): ждём
+                    // столько, сколько сказали, и повторяем ту же страницу.
+                    const wait = e.status === 429 ? Number(e.data.retry_after) || 0 : 0;
+                    if (wait > 0 && wait <= 90 && tries++ < 5) {
+                        for (let s = wait; s > 0; s--) {
+                            $("span", btn).textContent = t("media.ai_pause", { s, k, n: todo.length });
+                            await new Promise((r) => setTimeout(r, 1000));
+                        }
+                        continue;
+                    }
+                    toastError(e); failed = true; break;
+                }
+            }
+            if (failed) { fig?.classList.remove("mg-busy"); break; }
             $(`.mg-page[data-pid="${p.id}"]`, body)?.classList.remove("mg-busy");
         }
         $("span", btn).textContent = t("media.ai_translate");
@@ -524,16 +620,41 @@ async function mangaReader(view, b, params) {
 }
 
 /** Уменьшать шрифт реплики, пока текст не поместится в рамку облачка. */
-function fitBox(box) {
-    const span = box.firstElementChild;
-    // Прямоугольные подписи (рамки-плашки) заполняем целиком, овалы — на 80%.
+const MIN_READABLE = 12;   // мельче читать трудно — тогда расширяем рамку
+
+/** Самый крупный шрифт, при котором текст ещё влезает в рамку (подбор
+ *  делением пополам — так размер не упирается в ширину узкой рамки). */
+function bestSize(box, span) {
     const oval = box.classList.contains("oval");
     const h = box.clientHeight * (oval ? 0.84 : 0.96), w = box.clientWidth * (oval ? 0.8 : 0.94);
-    let size = Math.max(9, Math.min(26, h / 2.2, w / 2.6));
-    span.style.fontSize = size + "px";
-    while (size > 7 && (span.scrollHeight > h || span.scrollWidth > w)) {
-        size -= 0.5;
-        span.style.fontSize = size + "px";
+    const fits = (s) => { span.style.fontSize = s + "px"; return span.scrollHeight <= h && span.scrollWidth <= w; };
+    let lo = 6, hi = Math.max(8, Math.min(30, h * 0.8));
+    if (!fits(lo)) return lo;
+    while (hi - lo > 0.5) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid; else hi = mid;
+    }
+    fits(lo);
+    return lo;
+}
+
+function fitBox(box) {
+    const span = box.firstElementChild;
+    // Вернуть рамку к исходному размеру (после прошлого расширения/зума).
+    if (box.dataset.w) { box.style.width = box.dataset.w + "%"; box.style.left = box.dataset.x + "%"; }
+    let size = bestSize(box, span);
+    if (size >= MIN_READABLE) return;
+    // Узкая высокая рамка (японский текст столбиком) — расширяем её в
+    // обе стороны, пока текст не станет читаемым (не больше чем вдвое и
+    // не за край страницы). Подложка белая, оригинал под ней не мешает.
+    const x = parseFloat(box.style.left), w = parseFloat(box.style.width);
+    if (!box.dataset.w) { box.dataset.w = w; box.dataset.x = x; }
+    for (let k = 1.25; k <= 2.01 && size < MIN_READABLE; k += 0.25) {
+        const nw = Math.min(100, w * k);
+        const nx = Math.min(100 - nw, Math.max(0, x - (nw - w) / 2));
+        box.style.width = nw + "%";
+        box.style.left = nx + "%";
+        size = bestSize(box, span);
     }
 }
 

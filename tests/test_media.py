@@ -369,7 +369,8 @@ def test_gemini_quota_exhausted(monkeypatch):
         raise ai.urllib.error.HTTPError(request.full_url, 429, "quota", {},
                                         None)
     monkeypatch.setattr(ai.urllib.request, "urlopen", urlopen)
-    with pytest.raises(service.AIUnavailableError, match="лимит"):
+    # 429 без подробностей — считаем лимитом в минуту: пауза и повтор.
+    with pytest.raises(service.AccountLockedError, match="паузу"):
         ai.translate_page(b"x", "image/png", "kk")
 
 
@@ -451,6 +452,41 @@ def test_drawn_trailer_survives_failed_drawing(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     scenes = ai.generate_drawn_trailer({"title": "Т", "author": "А"}, "")
     assert len(scenes) == 3 and not any("svg" in s for s in scenes)
+
+
+def _quota_error(quota_id, delay=None):
+    import io
+    details = [{"violations": [{"quotaId": quota_id}]}]
+    if delay:
+        details.append({"retryDelay": delay})
+    body = json.dumps({"error": {"details": details}}).encode()
+    return ai.urllib.error.HTTPError("u", 429, "quota", {}, io.BytesIO(body))
+
+
+def test_gemini_minute_limit_asks_to_wait():
+    with pytest.raises(service.AccountLockedError) as exc:
+        ai._raise_quota(_quota_error(
+            "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "17s"))
+    assert exc.value.retry_after == 18
+
+
+def test_gemini_day_limit_explains_reset():
+    with pytest.raises(service.AIUnavailableError, match="13:00"):
+        ai._raise_quota(_quota_error(
+            "GenerateRequestsPerDayPerProjectPerModel-FreeTier"))
+
+
+def test_site_ai_limit_depends_on_role(monkeypatch):
+    from app import web
+    monkeypatch.setattr(web, "_ai_hits", web.defaultdict(web.deque))
+    reader = {"id": 1, "role": "user"}
+    editor = {"id": 2, "role": "editor"}
+    for _ in range(web.AI_RATE_DEFAULT):
+        web._check_ai_rate(reader)
+    with pytest.raises(service.AccountLockedError, match="Лимит сайта"):
+        web._check_ai_rate(reader)
+    for _ in range(web.AI_RATE_DEFAULT + 1):
+        web._check_ai_rate(editor)          # редактору можно больше
 
 
 def test_ai_rejects_unknown_language():

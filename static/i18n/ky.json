@@ -647,7 +647,7 @@
   "scene.space": "Жылдыздар, кыял",
   "media.ai_drawn": "ЖИ тарткан",
   "media.ai_redraw": "ЖИ менен тартуу",
-  "media.ai_working": "ЖИ иштеп жатат… (бир мүнөткө чейин)",
+  "media.ai_working": "ЖИ иштеп жатат… (адатта бир мүнөткө чейин, эң көп 3)",
   "media.ai_drawn_done": "ЖИ көрүнүштөрдү тартты",
   "media.choose_kind": "Эмнени жарыялайбыз?",
   "media.new_pages_hint": "Барактардын сүрөттөрү аттары боюнча (001, 002…) же бир PDF.",
@@ -704,5 +704,17 @@
   "media.page_tip": "Барактын оң жарымын басыңыз — андан ары, сол жарымын — артка. ← → баскычтары да иштейт.",
   "media.more": "Дагы {n} барак көрсөтүү",
   "media.pdf_progress": "PDF: {n} барактын {k}-си даяр…",
-  "media.pdf_done": "PDF'тен кошулган барактар: {n}"
+  "media.pdf_done": "PDF'тен кошулган барактар: {n}",
+  "media.ai_pause": "Google тыныгуу сурайт: {s} с ({n} барактын {k}-си)",
+  "media.zoom": "Масштаб",
+  "media.zoom_in": "Чоңураак",
+  "media.zoom_out": "Кичирээк",
+  "media.zoom_reset": "Кадимки өлчөм",
+  "media.more_btn": "Дагы көрсөтүү",
+  "media.more_left": "Калган барактар: {n}",
+  "media.chunk": "Бир жолку барактар:",
+  "media.chunk_set": "Эми бир жолу {n} барак",
+  "media.mark_note_ph": "Эскертме (милдеттүү эмес)",
+  "media.mark_add": "{n}-баракка кыстарма",
+  "media.mark_added": "{n}-баракка кыстарма кошулду"
 }

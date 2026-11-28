@@ -36,8 +36,10 @@ from app import service, svg_safe
 GEMINI_MODEL = os.environ.get("OQU_GEMINI_MODEL", "gemini-flash-lite-latest")
 # Рисует сцены трейлеров модель посильнее (у неё меньше бесплатных запросов
 # в день, но рисунок нужен один раз на книгу). Не вышло — берём основную.
-GEMINI_DRAW_MODEL = os.environ.get("OQU_GEMINI_DRAW_MODEL",
-                                   "gemini-flash-latest")
+GEMINI_DRAW_MODEL = os.environ.get("OQU_GEMINI_DRAW_MODEL", GEMINI_MODEL)
+# Сколько ждать рисунки. Не успел — сцены из каталога (проверка 29.11:
+# модель посильнее на бесплатном тарифе иногда думала больше 5 минут).
+DRAW_TIMEOUT = int(os.environ.get("OQU_GEMINI_DRAW_TIMEOUT", "120"))
 GEMINI_URL = ("https://generativelanguage.googleapis.com/v1beta/models/"
               "{model}:generateContent")
 CLAUDE_MODEL = os.environ.get("OQU_AI_MODEL", "claude-opus-5-5")
@@ -114,14 +116,12 @@ def _ask_gemini(parts: list[Part], system: str, max_tokens: int,
                  "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
     try:
         # Рисование (большой ответ) идёт минуты; оно работает в фоне.
-        wait = 300 if max_tokens > 20000 else 90
+        wait = DRAW_TIMEOUT if max_tokens > 20000 else 90
         with urllib.request.urlopen(request, timeout=wait) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
-            raise service.AIUnavailableError(
-                "Бесплатный лимит ИИ на сегодня исчерпан, попробуйте "
-                "завтра или через минуту") from None
+            _raise_quota(exc)
         raise service.AIUnavailableError(
             f"ИИ временно недоступен (код {exc.code})") from None
     except (urllib.error.URLError, TimeoutError):
@@ -131,6 +131,34 @@ def _ask_gemini(parts: list[Part], system: str, max_tokens: int,
         raise service.AIUnavailableError("ИИ отказался обработать запрос")
     content = candidates[0].get("content") or {}
     return "".join(p.get("text", "") for p in content.get("parts", []))
+
+
+def _raise_quota(exc: urllib.error.HTTPError) -> None:
+    """Google отказал по лимиту бесплатного тарифа. Различаем два случая:
+
+    * лимит в минуту (около 15 запросов) — просим подождать столько
+      секунд, сколько сказал Google; сайт сам подождёт и повторит;
+    * лимит в день — он обновляется в полночь по тихоокеанскому времени,
+      это 13:00 по Казахстану (UTC+5).
+    """
+    try:
+        err = json.loads(exc.read() or b"{}").get("error", {})
+    except (ValueError, OSError):
+        err = {}
+    details = err.get("details") or []
+    quotas = " ".join(str(v.get("quotaId", "")) for d in details
+                      for v in d.get("violations", []) or [])
+    if "PerDay" in quotas:
+        raise service.AIUnavailableError(
+            "Бесплатный дневной лимит ИИ исчерпан. Он обновится в 13:00 по "
+            "времени Казахстана; готовые переводы и трейлеры работают") \
+            from None
+    delay = next((d.get("retryDelay") for d in details
+                  if d.get("retryDelay")), "") or "30s"
+    seconds = int(float(re.sub(r"[^0-9.]", "", delay) or 30)) + 1
+    raise service.AccountLockedError(
+        f"ИИ просит паузу {seconds} с (лимит запросов в минуту)",
+        retry_after=min(seconds, 90)) from None
 
 
 # --- Claude (платный, запасной) ----------------------------------------------
@@ -251,11 +279,26 @@ TRAILER_SYSTEM = (
     "Reply with JSON only.")
 
 
-def generate_trailer(book: dict[str, Any], sample: str) -> list[dict]:
-    """Сценарий трейлера: список ``{"scene", "text"}`` (5–6 сцен)."""
+def _image_parts(images) -> list[Part]:
+    return [("image", data, mime) for data, mime in list(images)[:4]]
+
+
+MANGA_NOTE = (
+    "Pages from the beginning, middle and end of this manga/comic are "
+    "attached: base everything on what you actually see in them (setting, "
+    "characters, mood), not on guesses from the title. ")
+
+
+def generate_trailer(book: dict[str, Any], sample: str,
+                     images=()) -> list[dict]:
+    """Сценарий трейлера: список ``{"scene", "text"}`` (5–6 сцен).
+
+    ``images`` — несколько страниц манги ``(байты, тип)``: у манги нет
+    текста, поэтому ИИ смотрит на сами страницы."""
     lang = LANG_NAMES.get(book.get("language", "ru"), "Russian")
     catalog = "\n".join(f"- {k}: {v}" for k, v in SCENE_HINTS.items())
     prompt = (
+        (MANGA_NOTE if images else "") +
         f"Book: «{book['title']}» by {book['author']}.\n"
         f"Description: {book.get('description') or '-'}\n"
         f"Opening of the text (may be empty):\n{sample[:6000]}\n\n"
@@ -270,7 +313,8 @@ def generate_trailer(book: dict[str, Any], sample: str) -> list[dict]:
             "properties": {
                 "scene": {"type": "STRING", "enum": list(SCENE_HINTS)},
                 "text": {"type": "STRING"}}}}}}
-    data = _json(_ask([("text", prompt)], TRAILER_SYSTEM, 4000, schema))
+    data = _json(_ask(_image_parts(images) + [("text", prompt)],
+                      TRAILER_SYSTEM, 4000, schema))
     scenes = data.get("scenes") if isinstance(data, dict) else data
     if isinstance(scenes, list):
         # Модель могла написать подпись чуть длиннее лимита — подрежем.
@@ -320,8 +364,8 @@ DRAW_RULES = (
     "- 2500 to 6000 characters per SVG.")
 
 
-def draw_scenes(book: dict[str, Any],
-                scenes: list[dict]) -> list[Optional[str]]:
+def draw_scenes(book: dict[str, Any], scenes: list[dict],
+                images=()) -> list[Optional[str]]:
     """Нарисовать анимированный SVG для каждой сцены трейлера.
 
     Возвращает список той же длины: очищенный SVG или ``None`` (тогда
@@ -347,7 +391,11 @@ def draw_scenes(book: dict[str, Any],
             "properties": {"index": {"type": "INTEGER"},
                            "plan": {"type": "STRING"},
                            "svg": {"type": "STRING"}}}}}}
-    parts = [("text", prompt)]
+    # Страницы манги — чтобы рисунки были в её обстановке и с её героями.
+    parts = _image_parts(images)[:2] + [
+        ("text", ("Match the setting and characters of the attached "
+                  "pages, in your own flat style. " if images else "")
+         + prompt)]
     try:
         raw = _ask(parts, DRAW_SYSTEM, 60000, schema, GEMINI_DRAW_MODEL)
     except service.AIUnavailableError:
@@ -369,14 +417,15 @@ def draw_scenes(book: dict[str, Any],
     return result
 
 
-def generate_drawn_trailer(book: dict[str, Any], sample: str) -> list[dict]:
+def generate_drawn_trailer(book: dict[str, Any], sample: str,
+                           images=()) -> list[dict]:
     """Полный трейлер от ИИ: сначала подписи, потом рисунки к ним.
 
-    Если рисование не удалось (лимит, ошибка), трейлер всё равно
-    получается — со сценами из каталога."""
-    scenes = generate_trailer(book, sample)
+    Если рисование не удалось (лимит, ошибка, не успел за DRAW_TIMEOUT),
+    трейлер всё равно получается — со сценами из каталога."""
+    scenes = generate_trailer(book, sample, images)
     try:
-        drawings = draw_scenes(book, scenes)
+        drawings = draw_scenes(book, scenes, images)
     except service.AIUnavailableError:
         return scenes
     return [{**s, "svg": svg} if svg else s
