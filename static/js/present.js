@@ -100,6 +100,10 @@ function slideHtml(s) {
     const parts = [`${s.kicker ? `<div class="tag">${esc(s.kicker)}</div>` : ""}<h1>${esc(s.title)}</h1>`];
     // План моей части: пункты, как записанные в тетради.
     if (s.agenda) parts.push(`<ol class="agenda">${s.agenda.map((x) => `<li><span class="a-t">${esc(x.t)}</span>${x.note ? `<span class="a-n">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
+    // Вертикальная гифка: слева заголовок и пункты, справа гифка во всю высоту.
+    if (s.media && s.media.portrait) {
+        return `<div class="pslide"><div class="ps-left">${parts.join("")}${s.jots ? notesHtml(s.jots) : ""}</div>${mediaHtml(s.media)}</div>`;
+    }
     // Слайд с гифкой: гифка крупно, рядом короткие пометки.
     if (s.media) {
         parts.push(`<div class="mediaslide ${s.media.portrait ? "portrait" : ""}">${mediaHtml(s.media)}${s.jots ? notesHtml(s.jots) : ""}</div>`);

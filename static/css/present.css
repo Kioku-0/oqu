@@ -303,3 +303,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 /* Гифка во весь экран */
 .zoom { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(20, 18, 14, .88); cursor: zoom-out; }
 .zoom img { max-width: 94vw; max-height: 92vh; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+/* Вертикальная гифка во всю высоту справа */
+.pslide { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(36px * var(--fs)); align-items: center; height: 100%; min-height: 0; }
+.ps-left { display: flex; flex-direction: column; gap: calc(18px * var(--fs)); }
+.pslide .media { margin-right: calc(30px * var(--fs)); }
+.pslide .media img { max-height: calc((100dvh - 190px) * var(--fs)); }
+.slide.is-wide .jot { font-size: 1.12em; }
