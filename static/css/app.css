@@ -1262,7 +1262,10 @@ a.news-card:hover { text-decoration: none; transform: translateY(-2px); border-c
 .mg-box.rect span { width: 94%; max-height: 96%; }
 /* Текст уже рамки: углы овала не должны срезать буквы. */
 .mg-box span { display: block; width: 80%; max-height: 84%; padding: 0; text-align: center; color: #111; font-family: "Comic Sans MS", var(--font);
-    font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; hyphens: auto; }
+    font-weight: 700; line-height: 1.12; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+/* Слово не помещается даже самым мелким шрифтом — тогда уже переносим. */
+.mg-box span.squeeze { overflow-wrap: anywhere; }
+.btn[hidden] { display: none !important; }
 .mg-box.peek { opacity: .08; }
 .mg-end { text-align: center; padding: 24px; color: var(--muted); }
 

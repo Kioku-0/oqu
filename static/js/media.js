@@ -764,6 +764,9 @@ function fitBox(box) {
     const span = box.firstElementChild;
     // Вернуть рамку к исходному размеру (после прошлого расширения/зума).
     if (box.dataset.w) { box.style.width = box.dataset.w + "%"; box.style.left = box.dataset.x + "%"; }
+    // Слова не рвём посередине: шрифт уменьшается, пока самое длинное слово
+    // не влезет в строку (раньше «кейіпкерімі-н» переносилось по буквам).
+    span.classList.remove("squeeze");
     let size = bestSize(box, span);
     if (size >= MIN_READABLE) return;
     // Узкая высокая рамка (японский текст столбиком) — расширяем её в
@@ -778,6 +781,7 @@ function fitBox(box) {
         box.style.left = nx + "%";
         size = bestSize(box, span);
     }
+    if (span.scrollWidth > span.clientWidth + 1) { span.classList.add("squeeze"); bestSize(box, span); }
 }
 
 /* ======================================================================
