@@ -208,3 +208,12 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .ch-when { font-size: .75em; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .35em; }
 .chapter p { margin: 0; font-size: .88em; color: var(--ink); }
 @media (max-width: 900px) { .story { grid-template-columns: 1fr; } }
+/* Узкая панель слайда (сайт слева) — главы одна под другой:
+   слева номер и название, справа текст. */
+.slide { container-type: inline-size; }
+@container (max-width: 760px) {
+    .story { grid-template-columns: 1fr; }
+    .chapter { display: grid; grid-template-columns: 9em 1fr; column-gap: 1em; align-items: start; }
+    .chapter .ch-num, .chapter h3, .chapter .ch-when { grid-column: 1; }
+    .chapter p { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+}
