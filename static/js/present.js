@@ -86,28 +86,34 @@ async function send(action, slide) {
 }
 
 /* ---------- Отрисовка слайда ---------- */
-function mediaHtml(m) {
+function mediaHtml(m, k = 0) {
     if (!m) return "";
     const v = document.documentElement.dataset.v || "";
-    return `<figure class="media"><img src="${esc(m.src)}?v=${v}" alt="${esc(m.caption || "")}">${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ""}</figure>`;
+    // Полароид со скотчем; клик — во весь экран.
+    return `<figure class="media tilt${k % 3}"><img src="${esc(m.src)}?v=${v}" alt="${esc(m.caption || "")}" data-zoom title="Нажмите, чтобы увеличить">${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ""}</figure>`;
 }
 
+const notesHtml = (list) => `<div class="jots">${list.map((x, k) => `<p class="jot"><b>${k + 1}</b>${esc(x)}</p>`).join("")}</div>`;
+
 function slideHtml(s) {
-    const parts = [`<div class="kicker">${esc(s.kicker)}</div><h1>${esc(s.title)}</h1>`];
-    // Сюжет плана: завязка — кульминация — развязка, как у книги.
-    if (s.story) parts.push(`<div class="story">${s.story.map((x, k) => `<div class="chapter"><div class="ch-num">${esc(x.ch || "Глава " + (k + 1))}</div>
-        <h3>${esc(x.h)}</h3><div class="ch-when">${esc(x.when || "")}</div><p>${esc(x.t)}</p></div>`).join("")}</div>`);
-    // Текст слева, гифка/картинка справа (на узкой панели — под текстом).
+    // Над заголовком — пометка «от руки» (номер пункта плана).
+    const parts = [`${s.kicker ? `<div class="tag">${esc(s.kicker)}</div>` : ""}<h1>${esc(s.title)}</h1>`];
+    // План моей части: пункты, как записанные в тетради.
+    if (s.agenda) parts.push(`<ol class="agenda">${s.agenda.map((x) => `<li><span class="a-t">${esc(x.t)}</span>${x.note ? `<span class="a-n">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
+    // Слайд с гифкой: гифка крупно, рядом короткие пометки.
     if (s.media) {
-        const side = [];
-        if (s.stats) side.push(`<div class="stats">${s.stats.map((x) => `<div><b>${esc(x.n)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>`);
-        if (s.steps) side.push(`<div class="steps compact">${s.steps.map((x) => `<div class="step"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
-        if (s.bullets) side.push(`<ul class="bullets">${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`);
-        // Широкая гифка (layout: "below") — под текстом во всю ширину.
-        parts.push(`<div class="with-media${s.media.layout === "below" ? " below" : ""}"><div class="wm-text">${side.join("")}</div>${mediaHtml(s.media)}</div>`);
-        if (s.foot) parts.push(`<div class="foot">${esc(s.foot)}</div>`);
+        parts.push(`<div class="mediaslide ${s.media.portrait ? "portrait" : ""}">${mediaHtml(s.media)}${s.jots ? notesHtml(s.jots) : ""}</div>`);
+        if (s.aside) parts.push(`<p class="aside">${esc(s.aside)}</p>`);
         return parts.join("");
     }
+    if (s.gallery) {
+        parts.push(`<div class="gallery">${s.gallery.map(mediaHtml).join("")}</div>`);
+        if (s.jots) parts.push(notesHtml(s.jots));
+        if (s.aside) parts.push(`<p class="aside">${esc(s.aside)}</p>`);
+        return parts.join("");
+    }
+    if (s.text) parts.push(`<div class="prose">${s.text.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`);
+    if (s.jots) parts.push(notesHtml(s.jots));
     if (s.gallery) parts.push(`<div class="gallery">${s.gallery.map(mediaHtml).join("")}</div>`);
     if (s.stats) parts.push(`<div class="stats">${s.stats.map((x) => `<div><b>${esc(x.n)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>`);
     if (s.cards) parts.push(`<div class="cards">${s.cards.map((x) => `<div class="card"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
@@ -120,6 +126,7 @@ function slideHtml(s) {
     if (s.timeline) parts.push(`<ol class="timeline">${s.timeline.map((x) => `<li><b>${esc(x.h)}</b> ${esc(x.t)}</li>`).join("")}</ol>`);
     if (s.bullets) parts.push(`<ul class="bullets">${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`);
     if (s.ask_box) parts.push(`<div class="askbox">${s.qr ? `<img src="/static/img/qr_site.svg?v=${document.documentElement.dataset.v}" alt="QR-код сайта">` : ""}<span>${esc(s.ask_box)}</span></div>`);
+    if (s.aside) parts.push(`<p class="aside">${esc(s.aside)}</p>`);
     if (s.foot) parts.push(`<div class="foot">${esc(s.foot)}</div>`);
     return parts.join("");
 }
@@ -150,6 +157,10 @@ function render() {
             box.innerHTML = slideHtml(s);
             box.classList.remove("enter"); void box.offsetWidth; box.classList.add("enter");
             box.scrollTop = 0;
+            // Слайд с гифкой/макетами (wide) — на всю ширину, сайт прячется.
+            $("#board").classList.toggle("slide-wide", !!s.wide);
+            $("#zoom").hidden = true;
+            box.classList.toggle("is-wide", !!s.wide);
             // Слайд целиком на экране: уменьшаем шрифт, пока всё не влезет
             // (и ещё раз, когда догрузятся картинки).
             fit();
@@ -308,6 +319,16 @@ function bindBoard() {
     $("#b-pause").onclick = () => send(state.running ? "pause" : state.started ? "resume" : "start");
     $("#b-full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
     $("#start-go").onclick = () => send("start");
+    // Клик по гифке или макету — во весь экран; клик ещё раз или Esc — назад.
+    const zoom = $("#zoom");
+    $("#slide").addEventListener("click", (e) => {
+        const img = e.target.closest("[data-zoom]");
+        if (!img) return;
+        zoom.querySelector("img").src = img.src;
+        zoom.hidden = false;
+    });
+    zoom.addEventListener("click", () => { zoom.hidden = true; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") zoom.hidden = true; });
     document.addEventListener("keydown", (e) => {
         if (e.target.closest("input, select, textarea")) return;
         const k = e.key;

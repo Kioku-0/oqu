@@ -217,3 +217,89 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
     .chapter .ch-num, .chapter h3, .chapter .ch-when { grid-column: 1; }
     .chapter p { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 }
+/* =====================================================================
+   Оформление v4 (2.12.2026): тетрадный лист в клетку, пометки «ручкой»,
+   записки-стикеры со скотчем, гифки — полароиды. Сайт слева — в окне.
+   ===================================================================== */
+:root {
+    --pen: #1f4e9c;
+    --hand: "Segoe Print", "Comic Sans MS", "Bradley Hand", cursive;
+    --grid-line: rgba(31, 78, 156, .075);
+    --margin-red: rgba(205, 70, 60, .35);
+}
+.board { background: #e7e1d3; }
+/* Сайт — в «окне браузера» с полями, а не впритык к краю экрана */
+.site-pane { background: transparent; }
+.win { position: absolute; inset: 12px 4px 12px 12px; border-radius: 12px; overflow: hidden; background: #fff; display: flex; flex-direction: column;
+    box-shadow: 0 12px 30px rgba(40, 30, 15, .18), 0 0 0 1px rgba(0, 0, 0, .07); }
+.win-bar { flex: none; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #f3efe6; border-bottom: 1px solid #ddd6c8;
+    font-size: 12px; color: #7a7366; }
+.win-bar i { width: 11px; height: 11px; border-radius: 50%; background: #e06c5a; }
+.win-bar i:nth-child(2) { background: #e6b54a; }
+.win-bar i:nth-child(3) { background: #5fb36b; }
+.win-bar span { margin-left: 10px; }
+.site-pane .win iframe { position: static; flex: 1; width: 100%; height: auto; min-height: 0; }
+.divider { background: transparent; }
+/* Слайд с гифкой/макетами — на весь экран, сайт прячется */
+.board.slide-wide { grid-template-columns: 0 0 1fr; }
+.board.slide-wide .site-pane, .board.slide-wide .divider { display: none; }
+
+/* Лист в клетку с красными полями */
+.slide { background-color: #fbf9f3; padding-left: calc(56px * var(--fs));
+    background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 22px 22px; }
+.slide::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(34px * var(--fs)); width: 2px; background: var(--margin-red); pointer-events: none; }
+.slide::after { display: none; }
+.slide h1 { font-size: 2.05em; max-width: 26ch; }
+.slide h1::after { display: none; }
+.tag { align-self: flex-start; font-family: var(--hand); color: var(--pen); font-size: .95em; transform: rotate(-2deg); margin-bottom: -.4em;
+    padding: 0 .3em; background: linear-gradient(transparent 58%, rgba(255, 214, 90, .7) 58%); }
+
+/* План части: пункты «в тетради» */
+.agenda { list-style: none; margin: 0; padding: 0; display: grid; gap: .55em; counter-reset: a; }
+.agenda li { counter-increment: a; display: grid; grid-template-columns: 2.1em 1fr; column-gap: .7em; align-items: baseline; }
+.agenda li::before { content: counter(a); grid-row: span 2; font-family: var(--hand); color: var(--pen); font-size: 1.35em; text-align: center;
+    border: 2px solid var(--pen); border-radius: 50% 46% 52% 48%; width: 1.5em; height: 1.5em; line-height: 1.35em; align-self: center; }
+.a-t { font-weight: 650; font-size: 1.12em; }
+.a-n { font-family: var(--hand); color: var(--pen); font-size: .86em; }
+
+/* Обычный текст слайда — как сказал бы человек */
+.prose { display: grid; gap: .55em; max-width: 54ch; }
+.prose p { margin: 0; font-size: 1.06em; line-height: 1.5; }
+.aside { margin: 0; font-family: var(--hand); color: var(--pen); font-size: .95em; transform: rotate(-1deg); max-width: 48ch; }
+
+/* Короткие пометки с номерами */
+.jots { display: grid; gap: .6em; align-content: start; }
+.jot { margin: 0; display: grid; grid-template-columns: 1.7em 1fr; gap: .5em; align-items: baseline; font-size: 1em; line-height: 1.4; }
+.jot b { font-family: var(--hand); color: var(--pen); font-size: 1.2em; font-weight: 400; text-align: center; }
+
+/* Записки-стикеры со скотчем вместо карточек */
+.cards { gap: calc(16px * var(--fs)); }
+.card { position: relative; border: 0; border-radius: 2px; background: #fff6c2; box-shadow: 0 6px 14px rgba(60, 45, 10, .13); transform: rotate(-.8deg); padding: 1em 1em .9em; }
+.card:nth-child(2n) { background: #e4f2ea; transform: rotate(.7deg); }
+.card:nth-child(3n) { background: #fde4d8; transform: rotate(-.4deg); }
+.card::before, .media::before, .askbox::before { content: ""; position: absolute; top: -9px; left: 50%; width: 72px; height: 20px; margin-left: -36px;
+    background: rgba(235, 225, 195, .78); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transform: rotate(-3deg); }
+.card h3 { font-size: 1.02em; }
+.card p { color: #3d3a33; }
+
+/* Полароиды */
+.media { position: relative; background: #fff; padding: 10px 10px 6px; box-shadow: 0 10px 24px rgba(40, 30, 15, .2); justify-self: center; }
+.media.tilt0 { transform: rotate(-1.1deg); }
+.media.tilt1 { transform: rotate(1deg); }
+.media.tilt2 { transform: rotate(-.5deg); }
+.media img { border: 0; border-radius: 2px; box-shadow: none; cursor: zoom-in; background: #f4f1ea; }
+.media figcaption { font-family: var(--hand); color: var(--pen); font-size: .82em; padding-top: .3em; }
+
+.mediaslide { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: calc(26px * var(--fs)); align-items: center; min-height: 0; }
+.mediaslide .media img { max-height: calc((100dvh - 230px) * var(--fs)); max-width: 100%; }
+.mediaslide.portrait { grid-template-columns: auto minmax(0, 1fr); }
+.slide.is-wide .gallery { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.slide.is-wide .gallery .media:first-child img { max-height: calc(50vh * var(--fs)); }
+.slide.is-wide .gallery .media img { max-height: calc(23vh * var(--fs)); }
+
+.askbox { position: relative; border: 0; background: #fff6c2; border-radius: 2px; box-shadow: 0 6px 14px rgba(60, 45, 10, .13); transform: rotate(.5deg); font-weight: 500; }
+
+/* Гифка во весь экран */
+.zoom { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(20, 18, 14, .88); cursor: zoom-out; }
+.zoom img { max-width: 94vw; max-height: 92vh; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }

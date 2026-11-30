@@ -688,7 +688,10 @@ Oqu.router = {
         try { Oqu.leave?.(); } finally { Oqu.leave = null; }
         renderChrome();
         const view = $("#view");
-        view.classList.remove("wide");
+        // Классы особых страниц (широкая, лента) не должны переезжать на
+        // следующую страницу — иначе у неё пропадают поля по краям.
+        view.classList.remove("wide", "tt-view");
+        document.body.classList.remove("tt-mode");
         for (const r of Oqu.routes) {
             const m = path.match(r.pattern);
             if (!m) continue;

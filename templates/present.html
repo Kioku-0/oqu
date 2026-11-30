@@ -25,7 +25,10 @@
 <!-- Режим доски: слева сайт, справа слайды -->
 <div id="board" class="board" hidden>
   <section class="site-pane" id="site-pane">
-    <iframe id="site" title="Сайт «Оқу»" src="about:blank"></iframe>
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>oqu · сайт вживую</span></div>
+      <iframe id="site" title="Сайт «Оқу»" src="about:blank"></iframe>
+    </div>
   </section>
   <div class="divider" id="divider" role="separator" aria-orientation="vertical" title="Потяните, чтобы изменить ширину"></div>
   <section class="slide-pane">
@@ -47,6 +50,9 @@
     </footer>
   </section>
 </div>
+
+<!-- Гифка или картинка во весь экран (клик по ней на слайде) -->
+<div id="zoom" class="zoom" hidden><img alt=""></div>
 
 <!-- Режим пульта (телефон) -->
 <div id="remote" class="remote" hidden>
