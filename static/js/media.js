@@ -436,8 +436,18 @@ async function mangaReader(view, b, params) {
     const figHtml = (p, lazy) => `<figure class="mg-page" data-pid="${p.id}" data-idx="${p.idx}" style="aspect-ratio:${p.width}/${p.height}">
         <img src="${esc(src(p))}" alt="${esc(t("reader.page_n", { n: p.idx }))}" ${lazy ? 'loading="lazy"' : ""} decoding="async" width="${p.width}" height="${p.height}">
         <div class="mg-layer"></div></figure>`;
-    const boxesHtml = (boxes) => (boxes || []).map((x) =>
-        `<div class="mg-box ${x.shape === "oval" ? "oval" : "rect"}" style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%" title="${esc(x.src)}"><span>${esc(x.text)}</span></div>`).join("");
+    // ИИ обводит сам текст чуть теснее облачка — подложку немного
+    // расширяем (овал сильнее), чтобы края оригинала не выглядывали.
+    const grow = (x) => {
+        const k = x.shape === "oval" ? 0.14 : 0.06;
+        const dw = x.w * k, dh = x.h * k;
+        const nx = Math.max(0, x.x - dw / 2), ny = Math.max(0, x.y - dh / 2);
+        return { x: nx, y: ny, w: Math.min(100 - nx, x.w + dw), h: Math.min(100 - ny, x.h + dh) };
+    };
+    const boxesHtml = (boxes) => (boxes || []).map((x) => {
+        const g = grow(x);
+        return `<div class="mg-box ${x.shape === "oval" ? "oval" : "rect"}" style="left:${g.x}%;top:${g.y}%;width:${g.w}%;height:${g.h}%" title="${esc(x.src)}"><span>${esc(x.text)}</span></div>`;
+    }).join("");
     const fitAll = () => $$(".mg-box").forEach(fitBox);
 
     /** Перевод поверх всех страниц, что сейчас на экране + подсказка. */
