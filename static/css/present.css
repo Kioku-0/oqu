@@ -191,8 +191,11 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .with-media.below .steps.compact { grid-template-columns: 1fr 1fr; }
 .with-media.below .media img { max-height: calc(46vh * var(--fs)); }
 
-.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(10px * var(--fs)); }
-.gallery .media img { max-height: calc(24vh * var(--fs)); }
+/* Макеты: первый крупно слева, два поменьше столбиком справа */
+.gallery { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: calc(10px * var(--fs)); align-items: start; }
+.gallery .media:first-child { grid-row: span 2; }
+.gallery .media:first-child img { max-height: calc(44vh * var(--fs)); }
+.gallery .media img { max-height: calc(21vh * var(--fs)); }
 
 /* Сюжет плана продажи: завязка — кульминация — развязка */
 .story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(12px * var(--fs)); counter-reset: ch; position: relative; }
