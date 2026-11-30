@@ -103,7 +103,8 @@ function slideHtml(s) {
         if (s.stats) side.push(`<div class="stats">${s.stats.map((x) => `<div><b>${esc(x.n)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>`);
         if (s.steps) side.push(`<div class="steps compact">${s.steps.map((x) => `<div class="step"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
         if (s.bullets) side.push(`<ul class="bullets">${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`);
-        parts.push(`<div class="with-media"><div class="wm-text">${side.join("")}</div>${mediaHtml(s.media)}</div>`);
+        // Широкая гифка (layout: "below") — под текстом во всю ширину.
+        parts.push(`<div class="with-media${s.media.layout === "below" ? " below" : ""}"><div class="wm-text">${side.join("")}</div>${mediaHtml(s.media)}</div>`);
         if (s.foot) parts.push(`<div class="foot">${esc(s.foot)}</div>`);
         return parts.join("");
     }
