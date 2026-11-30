@@ -323,6 +323,8 @@ function bindBoard() {
     $("#b-pause").onclick = () => send(state.running ? "pause" : state.started ? "resume" : "start");
     $("#b-full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
     $("#start-go").onclick = () => send("start");
+    // Как на пульте: первый слайд и таймер с нуля (с подтверждением).
+    $("#b-restart").onclick = () => { if (!state.started || confirm("Начать презентацию заново с первого слайда? Таймер начнётся с нуля.")) send("start"); };
     // Клик по гифке или макету — во весь экран; клик ещё раз или Esc — назад.
     const zoom = $("#zoom");
     $("#slide").addEventListener("click", (e) => {
