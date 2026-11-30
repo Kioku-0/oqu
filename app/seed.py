@@ -783,7 +783,23 @@ def add_demo_news(db, author) -> int:
                    (ago(days), nid))
         added += 1
     db.commit()
+    add_news_translations(db)
     return added
+
+
+def add_news_translations(db) -> int:
+    """Переводы демо-новостей на kk/ky/en (``app/demo/news_i18n.json``)
+    для тех новостей, у которых их ещё нет. Возвращает число новостей."""
+    with open(os.path.join(DEMO_DIR, "news_i18n.json"),
+              encoding="utf-8") as fh:
+        texts = json.load(fh)
+    done = 0
+    for row in db.execute("SELECT id, title FROM news "
+                          "WHERE tr IS NULL OR tr = '{}'").fetchall():
+        if row["title"] in texts:
+            service.set_news_translations(db, row["id"], texts[row["title"]])
+            done += 1
+    return done
 
 
 # Книги, которые удобно показывать на защите: у них трейлер, манга с
@@ -921,6 +937,9 @@ def seed_news() -> None:
         added = add_demo_news(db, author)
         print(f"Добавлено новостей: {added}" if added
               else "Новости уже есть — ничего не добавлено.")
+        left = db.execute("SELECT COUNT(*) FROM news "
+                          "WHERE tr IS NULL OR tr = '{}'").fetchone()[0]
+        print(f"Новостей без перевода: {left}")
     finally:
         db.close()
 

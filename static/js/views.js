@@ -100,7 +100,7 @@ route(/^\/$/, async (view) => {
                 + `<span class="hero-decor r" aria-hidden="true">${decorHtml("plant", 1.25).html}</span>`
                 + `<span class="hero-plank" aria-hidden="true"></span>`;
         }),
-        api("/api/news?page_size=3").then((d) => {
+        api(`/api/news?page_size=3&lang=${Oqu.state.lang}`).then((d) => {
             if (!d.items.length) { $("#home-news-sec").remove(); return; }
             $("#home-news").innerHTML = d.items.map(newsCard).join("");
         }).catch(() => $("#home-news-sec")?.remove()),
@@ -164,7 +164,7 @@ route(/^\/news$/, async (view, _m, params) => {
         load();
     }));
     async function load() {
-        const d = await api(`/api/news?page=${page}&page_size=9${kind ? "&kind=" + kind : ""}`);
+        const d = await api(`/api/news?page=${page}&page_size=9&lang=${Oqu.state.lang}${kind ? "&kind=" + kind : ""}`);
         $("#news-list").innerHTML = d.items.length
             ? `<div class="news-grid">${d.items.map(newsCard).join("")}</div>${pager(d, (n) => { page = n; load(); window.scrollTo(0, 0); })}`
             : emptyState("chat", t("news.empty"));

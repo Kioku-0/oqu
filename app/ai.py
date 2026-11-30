@@ -515,3 +515,46 @@ def translate_page(image: bytes, media_type: str, lang: str) -> list[dict]:
         raise service.AIUnavailableError(
             "ИИ не смог разметить реплики, попробуйте ещё раз")
     return service.clean_boxes(clean)
+
+
+NEWS_SYSTEM = ("You translate short news posts of a school e-library website. "
+               "Keep the meaning, names, numbers, dates, prices and quotes "
+               "style; write naturally, like a native speaker. Do not add "
+               "anything.")
+
+
+def translate_news(fields: dict[str, str],
+                   langs=("kk", "ky", "en")) -> dict[str, dict[str, str]]:
+    """Перевести поля новости (title, body, prize) на языки ``langs``.
+
+    Возвращает ``{"kk": {"title": ..., "body": ..., "prize": ...}, ...}``;
+    пустые поля не переводятся и остаются пустыми.
+    """
+    langs = [x for x in langs if x in LANG_NAMES]
+    keys = [k for k in ("title", "body", "prize") if fields.get(k)]
+    if not langs or not keys:
+        return {}
+    targets = ", ".join(f'"{x}" = {LANG_NAMES[x]} ({LANG_NATIVE[x]})'
+                        for x in langs)
+    prompt = (
+        f"Translate this JSON into these languages: {targets}. Answer with "
+        "a JSON object whose keys are the language codes and whose values "
+        f"have the same keys ({', '.join(keys)}). Kazakh and Kyrgyz in "
+        "Cyrillic.\n" + json.dumps({k: fields[k] for k in keys},
+                                    ensure_ascii=False))
+    schema = None
+    if provider() == "gemini":
+        item = {"type": "OBJECT",
+                "properties": {k: {"type": "STRING"} for k in keys},
+                "required": keys}
+        schema = {"type": "OBJECT",
+                  "properties": {x: item for x in langs}, "required": langs}
+    data = _json(_ask([("text", prompt)], NEWS_SYSTEM, 4000, schema))
+    if not isinstance(data, dict):
+        raise service.AIUnavailableError("ИИ вернул ответ не в том формате")
+    out = {}
+    for x in langs:
+        tr = data.get(x)
+        if isinstance(tr, dict):
+            out[x] = {k: str(tr.get(k) or "").strip() for k in keys}
+    return out

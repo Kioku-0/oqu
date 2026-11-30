@@ -280,6 +280,18 @@ class NewsIn(BaseModel):
         None, pattern=r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$",
         description="Срок конкурса в UTC: ГГГГ-ММ-ДД ЧЧ:ММ:СС")
     pinned: bool = False
+    # Готовые переводы {"kk": {...}, "ky": ..., "en": ...}; если пусто —
+    # новость переводит ИИ (когда он подключён).
+    translations: Optional[dict[str, "NewsTr"]] = None
+
+
+class NewsTr(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    body: str = Field("", max_length=2000)
+    prize: str = Field("", max_length=200)
+
+
+NewsIn.model_rebuild()
 
 
 class NewsOut(BaseModel):

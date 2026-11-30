@@ -280,6 +280,8 @@ _ADDED_COLUMNS = (
     ("books", "kind", "TEXT NOT NULL DEFAULT 'book'"),   # book | manga
     ("books", "trailer", "TEXT NOT NULL DEFAULT ''"),    # трейлер (JSON)
     ("manga_pages", "lite_name", "TEXT"),      # лёгкая копия страницы
+    # Переводы новости: {"kk": {"title", "body", "prize"}, "en": ...}
+    ("news", "tr", "TEXT NOT NULL DEFAULT '{}'"),
     ("comments", "edited_at", "TEXT"),
     ("unban_requests", "reviewed_by", "INTEGER"),
 )

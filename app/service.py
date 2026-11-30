@@ -1620,8 +1620,12 @@ def _check_news_link(link: str) -> str:
 
 def add_news(db: sqlite3.Connection, actor: sqlite3.Row, *, kind: str,
              title: str, body: str = "", link: str = "", prize: str = "",
-             ends_at: Optional[str] = None, pinned: bool = False) -> int:
-    """Опубликовать новость (право ``news.manage``: редактор, владелец)."""
+             ends_at: Optional[str] = None, pinned: bool = False,
+             translations: Optional[dict] = None) -> int:
+    """Опубликовать новость (право ``news.manage``: редактор, владелец).
+
+    ``translations`` — готовые переводы ``{"kk": {"title", "body",
+    "prize"}, ...}``; если их нет, сайт попросит ИИ перевести новость."""
     require_permission(actor["role"], "news.manage")
     if kind not in NEWS_KINDS:
         raise ValidationError("Неизвестный тип новости")
@@ -1643,22 +1647,79 @@ def add_news(db: sqlite3.Connection, actor: sqlite3.Row, *, kind: str,
          _check_news_link(link), (prize or "").strip()[:200],
          ends_at or None, int(bool(pinned)), actor["id"], _now_str()))
     db.commit()
+    if translations:
+        set_news_translations(db, cur.lastrowid, translations)
     return cur.lastrowid
 
 
+NEWS_TR_FIELDS = {"title": MAX_NEWS_TITLE, "body": MAX_NEWS_BODY,
+                  "prize": 200}
+
+
+def clean_news_tr(tr: Any) -> dict[str, dict[str, str]]:
+    """Проверить переводы новости: только наши языки и поля, длина как у
+    оригинала, мат цензурируется. Пустые переводы выбрасываются."""
+    out: dict[str, dict[str, str]] = {}
+    if not isinstance(tr, dict):
+        return out
+    for lang, fields in tr.items():
+        if lang not in LANGUAGES or not isinstance(fields, dict):
+            continue
+        clean = {k: profanity.censor(str(fields.get(k) or "").strip()[:lim])
+                 for k, lim in NEWS_TR_FIELDS.items()}
+        if clean["title"]:
+            out[lang] = clean
+    return out
+
+
+def set_news_translations(db: sqlite3.Connection, news_id: int,
+                          tr: Any) -> None:
+    """Сохранить переводы новости (дополняя уже имеющиеся)."""
+    row = db.execute("SELECT tr FROM news WHERE id = ?",
+                     (int(news_id),)).fetchone()
+    if not row:
+        raise NotFoundError("Новость не найдена")
+    try:
+        old = json.loads(row["tr"] or "{}")
+    except ValueError:
+        old = {}
+    old.update(clean_news_tr(tr))
+    db.execute("UPDATE news SET tr = ? WHERE id = ?",
+               (json.dumps(old, ensure_ascii=False), int(news_id)))
+    db.commit()
+
+
+def _localize_news(item: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Подставить перевод новости на язык ``lang`` (если он есть)."""
+    try:
+        tr = json.loads(item.pop("tr", None) or "{}").get(lang)
+    except (ValueError, AttributeError):
+        tr = None
+    if isinstance(tr, dict) and tr.get("title"):
+        item["title"] = tr["title"]
+        item["body"] = tr.get("body") or item["body"]
+        if item["prize"]:
+            item["prize"] = tr.get("prize") or item["prize"]
+    return item
+
+
 def list_news(db: sqlite3.Connection, *, page: int = 1, page_size: int = 6,
-              kind: str = "") -> dict[str, Any]:
-    """Новости постранично: сначала закреплённые, потом свежие."""
+              kind: str = "", lang: str = "ru") -> dict[str, Any]:
+    """Новости постранично: сначала закреплённые, потом свежие. Тексты —
+    на языке ``lang``, если есть перевод, иначе как написал редактор."""
     where, args = "", []
     if kind:
         if kind not in NEWS_KINDS:
             raise ValidationError("Неизвестный тип новости")
         where, args = "WHERE kind = ?", [kind]
-    return _paginate(
+    result = _paginate(
         db, "SELECT id, kind, title, body, link, prize, ends_at, pinned, "
-            f"created_at FROM news {where} "
+            f"tr, created_at FROM news {where} "
             "ORDER BY pinned DESC, created_at DESC, id DESC",
         f"SELECT COUNT(*) FROM news {where}", args, page, page_size)
+    result["items"] = [_localize_news(dict(x), lang)
+                       for x in result["items"]]
+    return result
 
 
 def delete_news(db: sqlite3.Connection, actor: sqlite3.Row,

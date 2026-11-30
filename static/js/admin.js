@@ -41,7 +41,7 @@ async function newsTab(body) {
     body.innerHTML = `<div class="admin-filters"><button class="btn primary" id="n-add">${icon("plus")}${esc(t("news.add"))}</button></div><div id="n-list"></div>`;
     $("#n-add").addEventListener("click", addNews);
     async function load() {
-        const d = await api(`/api/news?page=${page}&page_size=10`);
+        const d = await api(`/api/news?page=${page}&page_size=10&lang=${Oqu.state.lang}`);
         $("#n-list").innerHTML = d.items.length ? `<div class="news-admin">${d.items.map((n) => `<div class="news-row">
             ${Oqu.newsCard(n)}<button class="btn sm ghost" data-ndel="${n.id}" data-title="${esc(n.title)}" title="${esc(t("common.delete"))}">${icon("trash", "i-sm")}</button></div>`).join("")}</div>
             ${pager(d, (n) => { page = n; load(); })}` : emptyState("chat", t("news.empty"));
@@ -57,7 +57,7 @@ async function newsTab(body) {
             fields: [
                 { name: "kind", label: t("news.f_kind"), type: "select", value: "contest",
                   options: ["contest", "marathon", "event", "update"].map((k) => ({ value: k, label: t("news.kind." + k) })) },
-                { name: "title", label: t("news.f_title"), required: true, max: 120 },
+                { name: "title", label: t("news.f_title"), required: true, max: 120, hint: t("news.auto_tr") },
                 { name: "body", label: t("news.f_body"), type: "textarea", max: 2000 },
                 { name: "prize", label: t("news.f_prize"), max: 200 },
                 { name: "ends", label: t("news.f_ends"), type: "date" },

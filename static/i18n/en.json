@@ -730,5 +730,6 @@
   "media.prev_chunk": "Previous {n}",
   "media.next_chunk": "Next {n}",
   "media.chunk_range": "Pages {a}–{b} of {n}",
-  "about.new_reader": "Manga reader: page by page (tap right or left) or a feed of 5 pages, data saver, bookmarks. “Translate these” translates the 5 pages on screen, “Redo” — if the AI missed something."
+  "about.new_reader": "Manga reader: page by page (tap right or left) or a feed of 5 pages, data saver, bookmarks. “Translate these” translates the 5 pages on screen, “Redo” — if the AI missed something.",
+  "news.auto_tr": "Write in any language — the AI will translate the post into the others in a few seconds."
 }

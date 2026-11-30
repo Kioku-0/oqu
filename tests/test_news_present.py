@@ -137,6 +137,63 @@ def test_demo_news_adds_only_missing(db, editor):
     assert service.list_news(db, page_size=50)["total"] == total
 
 
+@pytest.mark.parametrize("lang", ["kk", "ky", "en"])
+def test_every_demo_news_is_translated(db, editor, lang):
+    # Демо-новости не остаются по-русски в казахском, кыргызском и
+    # английском интерфейсе (замечание Мұхана 30.11).
+    from app.seed import add_demo_news
+    add_demo_news(db, editor)
+    ru = service.list_news(db, page_size=50)["items"]
+    other = service.list_news(db, page_size=50, lang=lang)["items"]
+    assert len(ru) == len(other)
+    for a, b in zip(ru, other):
+        assert b["title"] != a["title"] and b["body"] != a["body"]
+        assert bool(b["prize"]) == bool(a["prize"])
+        if a["prize"]:
+            assert b["prize"] != a["prize"]
+        assert "tr" not in b
+
+
+def test_news_without_translation_falls_back(db, editor):
+    service.add_news(db, editor, kind="event", title="Только по-русски")
+    item = service.list_news(db, lang="en")["items"][0]
+    assert item["title"] == "Только по-русски"
+
+
+def test_news_translations_are_checked(db, editor):
+    nid = service.add_news(db, editor, kind="update", title="Новость",
+                           translations={"en": {"title": "News"},
+                                         "de": {"title": "Neuigkeit"},
+                                         "kk": {"title": ""}})
+    service.set_news_translations(db, nid, {"ky": {"title": "Жаңылык",
+                                                   "body": "x" * 5000}})
+    tr = json.loads(db.execute("SELECT tr FROM news WHERE id = ?",
+                               (nid,)).fetchone()["tr"])
+    assert sorted(tr) == ["en", "ky"]                # без de и пустого kk
+    assert len(tr["ky"]["body"]) == service.MAX_NEWS_BODY
+    assert service.list_news(db, lang="en")["items"][0]["title"] == "News"
+    with pytest.raises(service.NotFoundError):
+        service.set_news_translations(db, 9999, {"en": {"title": "x"}})
+
+
+def test_ai_translates_news(monkeypatch):
+    from app import ai
+    seen = {}
+
+    def fake_ask(parts, system, max_tokens, schema=None, model=None):
+        seen["prompt"], seen["schema"] = parts[0][1], schema
+        return json.dumps({"kk": {"title": "Жаңалық", "body": "Мәтін"},
+                           "en": {"title": "News", "body": "Text"}})
+    monkeypatch.setattr(ai, "_ask", fake_ask)
+    monkeypatch.setattr(ai, "provider", lambda: "gemini")
+    out = ai.translate_news({"title": "Новость", "body": "Текст",
+                             "prize": ""}, ("kk", "en"))
+    assert out == {"kk": {"title": "Жаңалық", "body": "Мәтін"},
+                   "en": {"title": "News", "body": "Text"}}
+    assert "prize" not in seen["prompt"]              # пустое не шлём
+    assert seen["schema"]["required"] == ["kk", "en"]
+
+
 # --- Пульт презентации -------------------------------------------------------
 def test_present_state_before_start(db):
     s = service.get_present_state(db, now=100.0)

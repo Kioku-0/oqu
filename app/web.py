@@ -1295,17 +1295,44 @@ def news_list(page: int = Query(1, ge=1),
               page_size: int = Query(6, ge=1, le=50),
               kind: str = Query("", pattern="^(|update|contest|marathon|"
                                             "event)$"),
+              lang: str = Query("ru", pattern="^(ru|kk|ky|en)$",
+                                description="Язык текстов новостей"),
               db: sqlite3.Connection = Depends(get_db)):
-    return service.list_news(db, page=page, page_size=page_size, kind=kind)
+    return service.list_news(db, page=page, page_size=page_size, kind=kind,
+                             lang=lang)
+
+
+def _translate_news_job(news_id: int, fields: dict[str, str]) -> None:
+    """Фоном перевести новую новость на остальные языки (ИИ)."""
+    try:
+        # Все 4 языка: редактор мог написать и не по-русски.
+        tr = ai.translate_news(fields, ("ru", "kk", "ky", "en"))
+    except Exception as exc:        # ИИ недоступен — новость останется
+        logger.warning("Перевод новости #%s не удался: %s", news_id, exc)
+        return
+    db = connect(DB_PATH)
+    try:
+        service.set_news_translations(db, news_id, tr)
+    except service.NotFoundError:
+        pass
+    finally:
+        db.close()
 
 
 @app.post("/api/news", response_model=schemas.Message, status_code=201,
-          tags=["Новости"], summary="Опубликовать новость (редактор)")
+          tags=["Новости"], summary="Опубликовать новость (редактор)",
+          description="Если переводов нет, а ИИ подключён, новость сама "
+                      "переводится на kk, ky и en за несколько секунд.")
 def news_add(data: schemas.NewsIn, request: Request,
              user: sqlite3.Row = Depends(require_perm("news.manage")),
              db: sqlite3.Connection = Depends(get_db)):
     news_id = service.add_news(db, user, **data.model_dump())
     audit(db, request, user["id"], "news_add", f"#{news_id}: {data.title}")
+    if not data.translations and ai.is_configured():
+        threading.Thread(target=_translate_news_job, daemon=True,
+                         args=(news_id, {"title": data.title,
+                                         "body": data.body,
+                                         "prize": data.prize})).start()
     return {"detail": "Новость опубликована"}
 
 
