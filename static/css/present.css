@@ -309,3 +309,10 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .pslide .media { margin-right: calc(30px * var(--fs)); }
 .pslide .media img { max-height: calc((100dvh - 190px) * var(--fs)); }
 .slide.is-wide .jot { font-size: 1.12em; }
+/* Steam: макеты в ряд + две колонки пометок */
+.gallery.row3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.gallery.row3 .media:first-child { grid-row: auto; }
+.slide.is-wide .gallery.row3 .media img, .gallery.row3 .media img { max-height: calc(25vh * var(--fs)) !important; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: calc(28px * var(--fs)); }
+.col-h { font-family: var(--hand); color: var(--pen); font-weight: 400; font-size: 1.15em; margin-bottom: .35em; }
+.cols .jot { font-size: .95em; }

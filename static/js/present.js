@@ -111,8 +111,10 @@ function slideHtml(s) {
         return parts.join("");
     }
     if (s.gallery) {
-        parts.push(`<div class="gallery">${s.gallery.map(mediaHtml).join("")}</div>`);
+        parts.push(`<div class="gallery${s.columns ? " row3" : ""}">${s.gallery.map(mediaHtml).join("")}</div>`);
         if (s.jots) parts.push(notesHtml(s.jots));
+        // Две колонки пометок с заголовками «от руки» (например: как работает / право).
+        if (s.columns) parts.push(`<div class="cols">${s.columns.map((c) => `<div class="col"><h3 class="col-h">${esc(c.h)}</h3>${notesHtml(c.items)}</div>`).join("")}</div>`);
         if (s.aside) parts.push(`<p class="aside">${esc(s.aside)}</p>`);
         return parts.join("");
     }
