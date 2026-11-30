@@ -87,8 +87,28 @@ async function send(action, slide) {
 }
 
 /* ---------- Отрисовка слайда ---------- */
+function mediaHtml(m) {
+    if (!m) return "";
+    const v = document.documentElement.dataset.v || "";
+    return `<figure class="media"><img src="${esc(m.src)}?v=${v}" alt="${esc(m.caption || "")}">${m.caption ? `<figcaption>${esc(m.caption)}</figcaption>` : ""}</figure>`;
+}
+
 function slideHtml(s) {
     const parts = [`<div class="kicker">${esc(s.kicker)}</div><h1>${esc(s.title)}</h1>`];
+    // Сюжет плана: завязка — кульминация — развязка, как у книги.
+    if (s.story) parts.push(`<div class="story">${s.story.map((x, k) => `<div class="chapter"><div class="ch-num">${esc(x.ch || "Глава " + (k + 1))}</div>
+        <h3>${esc(x.h)}</h3><div class="ch-when">${esc(x.when || "")}</div><p>${esc(x.t)}</p></div>`).join("")}</div>`);
+    // Текст слева, гифка/картинка справа (на узкой панели — под текстом).
+    if (s.media) {
+        const side = [];
+        if (s.stats) side.push(`<div class="stats">${s.stats.map((x) => `<div><b>${esc(x.n)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>`);
+        if (s.steps) side.push(`<div class="steps compact">${s.steps.map((x) => `<div class="step"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
+        if (s.bullets) side.push(`<ul class="bullets">${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`);
+        parts.push(`<div class="with-media"><div class="wm-text">${side.join("")}</div>${mediaHtml(s.media)}</div>`);
+        if (s.foot) parts.push(`<div class="foot">${esc(s.foot)}</div>`);
+        return parts.join("");
+    }
+    if (s.gallery) parts.push(`<div class="gallery">${s.gallery.map(mediaHtml).join("")}</div>`);
     if (s.stats) parts.push(`<div class="stats">${s.stats.map((x) => `<div><b>${esc(x.n)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>`);
     if (s.cards) parts.push(`<div class="cards">${s.cards.map((x) => `<div class="card"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
     if (s.steps) parts.push(`<div class="steps">${s.steps.map((x) => `<div class="step"><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p></div>`).join("")}</div>`);
@@ -130,6 +150,10 @@ function render() {
             box.innerHTML = slideHtml(s);
             box.classList.remove("enter"); void box.offsetWidth; box.classList.add("enter");
             box.scrollTop = 0;
+            // Слайд целиком на экране: уменьшаем шрифт, пока всё не влезет
+            // (и ещё раз, когда догрузятся картинки).
+            fit();
+            box.querySelectorAll("img").forEach((img) => img.addEventListener("load", fit, { once: true }));
             $("#board-notes").textContent = s.notes || "";
             openSite(s.site);
         }
@@ -220,8 +244,17 @@ function fit() {
     const pane = $(".slide-pane");
     if (!pane) return;
     const w = pane.clientWidth, h = pane.clientHeight;
-    const fs = Math.max(.72, Math.min(1.5, Math.min(w / 760, h / 640)));
+    let fs = Math.max(.72, Math.min(1.5, Math.min(w / 760, h / 640)));
     document.documentElement.style.setProperty("--fs", fs.toFixed(3));
+    // Не помещается по высоте — уменьшаем, чтобы не листать слайд вниз.
+    const box = $("#slide");
+    if (!box) return;
+    box.classList.add("fitting");
+    while (box.scrollHeight > box.clientHeight + 2 && fs > .5) {
+        fs -= .03;
+        document.documentElement.style.setProperty("--fs", fs.toFixed(3));
+    }
+    box.classList.remove("fitting");
 }
 
 /* ---------- Разделитель сайта и слайдов ---------- */

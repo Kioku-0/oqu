@@ -1522,3 +1522,4 @@ img.tr-scene.tr-ai { object-fit: cover; background: #1c1b18; }
     .tt-player { padding: 50px 64px 170px 12px; }
 }
 .tr-draft { display: grid; gap: 8px; }
+.tt-act span { white-space: nowrap; }

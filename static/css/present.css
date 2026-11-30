@@ -174,3 +174,31 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
     .gate-card, .start-card { padding: 22px 18px; }
     .btn.huge { font-size: 18px; padding: 0 16px; }
 }
+
+/* Гифки и картинки на слайде: текст слева, картинка справа */
+.with-media { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: calc(16px * var(--fs)); align-items: start; min-height: 0; }
+.wm-text { display: grid; gap: calc(12px * var(--fs)); align-content: start; }
+.media { margin: 0; display: grid; gap: .35em; justify-items: center; }
+.media img { display: block; max-width: 100%; max-height: calc(54vh * var(--fs)); width: auto; height: auto; border-radius: 12px;
+    border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(20, 35, 28, .16); background: #fff; }
+.media figcaption { font-size: .78em; color: var(--muted); text-align: center; }
+.steps.compact { grid-template-columns: 1fr; gap: calc(8px * var(--fs)); }
+.steps.compact .step { padding: .5em .8em; }
+.with-media .stats { grid-template-columns: 1fr 1fr; }
+.with-media .stats b { font-size: 1.6em; }
+@media (max-width: 900px) { .with-media { grid-template-columns: 1fr; } }
+
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(10px * var(--fs)); }
+.gallery .media img { max-height: calc(24vh * var(--fs)); }
+
+/* Сюжет плана продажи: завязка — кульминация — развязка */
+.story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(12px * var(--fs)); counter-reset: ch; position: relative; }
+.chapter { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 4px 14px 14px 4px; padding: .8em 1em .9em 1.3em;
+    box-shadow: inset 6px 0 0 var(--who), 0 4px 14px rgba(20, 35, 28, .06); }
+.chapter:nth-child(2) { box-shadow: inset 6px 0 0 var(--gold), 0 4px 14px rgba(20, 35, 28, .06); }
+.chapter:nth-child(3) { box-shadow: inset 6px 0 0 var(--accent), 0 4px 14px rgba(20, 35, 28, .06); }
+.ch-num { font-family: var(--serif); font-style: italic; color: var(--gold); font-size: .85em; }
+.chapter h3 { font-size: 1.15em; margin: .1em 0 .15em; }
+.ch-when { font-size: .75em; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .35em; }
+.chapter p { margin: 0; font-size: .88em; color: var(--ink); }
+@media (max-width: 900px) { .story { grid-template-columns: 1fr; } }

@@ -1738,7 +1738,7 @@ def delete_news(db: sqlite3.Connection, actor: sqlite3.Row,
 # Живая презентация для защиты: слайд и таймер общие для всех экранов
 # (ноутбук у доски и телефон-пульт). Управляет только владелец.
 # ---------------------------------------------------------------------------
-PRESENT_SLIDES = 10
+PRESENT_SLIDES = 8
 PRESENT_ACTIONS = ("goto", "next", "prev", "start", "pause", "resume",
                    "reset")
 

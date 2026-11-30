@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Парақ — концепт</title>
+<style>
+*{box-sizing:border-box} html,body{margin:0;background:#171a21;color:#c6d4df;font:14px/1.4 "Segoe UI",Arial,sans-serif}
+.v{display:none;width:1280px;height:720px;overflow:hidden;position:relative}
+body[data-v=store] #store, body[data-v=library] #library, body[data-v=workshop] #workshop{display:block}
+.top{height:54px;background:#171a21;display:flex;align-items:center;gap:30px;padding:0 34px;font-weight:600;letter-spacing:.04em;color:#dcdedf;font-size:15px}
+.top b{color:#fff;font-size:17px;letter-spacing:.06em}.top .on{color:#1a9fff;border-bottom:3px solid #1a9fff;padding:16px 0 13px}
+.concept{position:absolute;right:16px;top:14px;background:#c8902e;color:#151412;font-weight:800;font-size:12px;padding:4px 10px;border-radius:4px;letter-spacing:.08em}
+.page{background:linear-gradient(180deg,#1b2838 0,#1b2838 60%,#171d25);height:666px;padding:22px 44px}
+h1{color:#fff;font-weight:400;font-size:28px;margin:0 0 4px} .crumbs{font-size:12px;color:#8f98a0;margin-bottom:6px}
+/* обложка-«капсула» игры */
+.art{position:relative;overflow:hidden;border-radius:2px;background:radial-gradient(circle at 70% 30%,#3a6b5a,#0f2a24 70%)}
+.shelf{position:absolute;left:0;right:0;height:14px;background:#6b4a2e;box-shadow:0 4px 0 #3b2a1d}
+.spines{position:absolute;left:0;right:0;display:flex;gap:4px;padding:0 24px;align-items:flex-end}
+.spines i{display:block;border-radius:2px 2px 0 0;box-shadow:inset -3px 0 rgba(0,0,0,.2)}
+.logo{position:absolute;display:flex;align-items:center;gap:16px;color:#f4efe2;font-family:Georgia,serif;font-weight:700;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+.logo svg{filter:drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+.logo small{display:block;font:600 15px "Segoe UI";letter-spacing:.2em;color:#ffd98a}
+.clickbook{position:absolute;width:150px;height:200px;border-radius:4px 10px 10px 4px;background:linear-gradient(90deg,#7a2e2e 0 10%,#a33a3a 10%);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 0 4px rgba(255,255,255,.08)}
+.clickbook::after{content:"+1";position:absolute;right:-30px;top:-26px;color:#ffd98a;font:800 30px Georgia}
+.row{display:flex;gap:16px}
+.shots{display:flex;gap:6px;margin-top:8px}.shots div{flex:1;height:70px;border-radius:2px;border:2px solid transparent}.shots div:first-child{border-color:#fff}
+.side{width:324px;display:grid;gap:10px;align-content:start;font-size:13px}
+.side .head{height:150px}
+.side p{margin:0;color:#acb2b8}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 8px;font-size:12px}.kv span{color:#556772;text-transform:uppercase}.kv b{color:#66c0f4;font-weight:400}
+.tags{display:flex;flex-wrap:wrap;gap:4px}.tags i{font-style:normal;background:rgba(103,193,245,.2);color:#67c1f5;padding:2px 7px;border-radius:2px;font-size:12px}
+.buy{margin-top:16px;background:linear-gradient(90deg,rgba(103,193,245,.12),rgba(103,193,245,.04));padding:16px 18px;border-radius:4px;display:flex;align-items:center;gap:14px}
+.buy h3{margin:0;color:#fff;font-weight:400;font-size:20px;flex:1}
+.price{background:#000;padding:8px 12px;color:#fff;font-size:15px}
+.btn{background:linear-gradient(90deg,#75b022,#588a1b);color:#d2efa9;padding:9px 18px;border-radius:2px;font-weight:600}
+.ai{margin-top:10px;font-size:12px;color:#8f98a0;border-left:3px solid #c8902e;padding:6px 10px;background:rgba(200,144,46,.08)}
+/* библиотека */
+.lib{display:grid;grid-template-columns:270px 1fr;height:666px}
+.list{background:#1e2329;padding:14px 10px;display:grid;gap:2px;align-content:start;font-size:13px}
+.list .g{padding:6px 10px;border-radius:3px;color:#8b929a;display:flex;gap:8px;align-items:center}.list .g i{width:18px;height:18px;border-radius:3px;background:#3d4450}
+.list .g.on{background:#3d4450;color:#fff}.list .g.on i{background:#0f6e5a}
+.list h4{margin:8px 10px;color:#8b929a;font-weight:600;font-size:11px;letter-spacing:.1em}
+.hero{height:260px}
+.libbar{display:flex;align-items:center;gap:26px;padding:16px 30px;background:#23262e}
+.play{background:linear-gradient(90deg,#47bfff,#1a44c2);color:#fff;font-weight:700;padding:12px 34px;border-radius:3px;font-size:18px;letter-spacing:.06em}
+.stat small{display:block;color:#8b929a;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.stat b{color:#fff;font-weight:400}
+.ingame{margin:18px 30px;display:grid;grid-template-columns:320px 1fr;height:300px;border-radius:6px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.ig-left{background:radial-gradient(circle at 50% 40%,#2f2b25,#121110);display:grid;place-items:center;align-content:center;gap:10px;color:#f4efe2;position:relative}
+.ig-left .clickbook{position:relative;width:110px;height:150px}
+.ig-left .count{font:700 30px Georgia}.ig-left small{color:#c9c2b2}
+.ig-right{background:#f4f1ea;color:#1c1b18;padding:20px 28px;font-family:Georgia,serif;font-size:15px;line-height:1.6}
+.ig-right h5{margin:0 0 6px;font:700 12px "Segoe UI";color:#0f6e5a;letter-spacing:.12em;text-transform:uppercase}
+.ig-right h3{margin:0 0 8px;font-size:22px}
+.ig-right .tr{margin-top:10px;font:600 12px "Segoe UI";color:#615c52;display:flex;gap:8px}.ig-right .tr i{font-style:normal;background:#e2efe9;color:#0f6e5a;padding:2px 8px;border-radius:99px}
+/* мастерская */
+.ws-head{height:150px;display:flex;align-items:flex-end;padding:18px 30px;gap:18px}
+.ws-head h2{margin:0;color:#fff;font-weight:400;font-size:30px}.ws-head p{margin:0;color:#c6d4df}
+.ws-tabs{display:flex;gap:4px;padding:10px 30px;background:#101822}.ws-tabs span{padding:6px 14px;border-radius:2px;color:#8f98a0}.ws-tabs .on{background:#2a475e;color:#fff}
+.ws-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:18px 30px}
+.item{background:#16202d;border-radius:3px;overflow:hidden}
+.item .cv{height:170px;position:relative;display:grid;place-items:end start;padding:12px;color:#f4efe2;font:700 18px Georgia;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.item .cv small{display:block;font:600 11px "Segoe UI";letter-spacing:.12em;color:#ffd98a}
+.item .meta{padding:9px 11px;display:grid;gap:4px;font-size:12px}.item .meta b{color:#fff;font-weight:400;font-size:13px}
+.item .stars{color:#ffd98a;letter-spacing:2px}.item .sub{justify-self:start;background:#2a475e;color:#66c0f4;padding:3px 10px;border-radius:2px;font-size:12px}
+.rules{margin:0 30px;font-size:12px;color:#8f98a0;border-left:3px solid #c8902e;padding:6px 10px;background:rgba(200,144,46,.08)}
+</style></head>
+<body data-v="store">
+<svg width="0" height="0" style="position:absolute"><symbol id="q" viewBox="0 0 64 64"><circle cx="30" cy="30" r="20" fill="none" stroke="#f4efe2" stroke-width="6"/><path d="M22 30c4-3 8-3 8 0 0-3 4-3 8 0" fill="none" stroke="#f4efe2" stroke-width="3"/><path d="M42 42l10 14 4-3-6-14z" fill="#c8902e"/></symbol></svg>
+
+<section class="v" id="store"><div class="concept">КОНЦЕПТ</div>
+ <div class="top"><b>STEAM</b><span class="on">МАГАЗИН</span><span>БИБЛИОТЕКА</span><span>СООБЩЕСТВО</span></div>
+ <div class="page">
+  <div class="crumbs">Все игры › Казуальные › Парақ: книжный кликер</div>
+  <h1>Парақ: книжный кликер</h1>
+  <div class="row">
+   <div style="flex:1">
+    <div class="art" style="height:350px" id="cap1"></div>
+    <div class="shots"><div style="background:radial-gradient(circle,#3a6b5a,#0f2a24)"></div><div style="background:linear-gradient(90deg,#2f2b25 40%,#f4f1ea 40%)"></div><div style="background:#16202d"></div><div style="background:linear-gradient(#6b4a2e 0 20%,#1f5f4a 20%)"></div><div style="background:#f4f1ea"></div></div>
+   </div>
+   <div class="side">
+    <div class="art head" id="cap2"></div>
+    <p>Нажимай на книгу, собирай страницы и строй свою библиотеку — а между кликами читай. Внутри сотни книг классики, перевод на 4 языка и Мастерская, куда авторы загружают свои книги и мангу.</p>
+    <div class="kv"><span>Обзоры</span><b>Очень положительные</b><span>Дата выхода</span><b style="color:#c6d4df">2027</b><span>Разработчик</span><b>Команда «Оқу»</b><span>Языки</span><b style="color:#c6d4df">қазақша, русский, кыргызча, English</b></div>
+    <div class="tags"><i>Кликер</i><i>Казуальная</i><i>Чтение</i><i>Классика</i><i>Мастерская</i><i>Обучающая</i></div>
+   </div>
+  </div>
+  <div class="buy"><h3>Купить «Парақ: книжный кликер»</h3><span class="price">990 ₸</span><span class="btn">В корзину</span></div>
+  <div class="ai">Раскрытие ИИ: подписи трейлеров и перевод страниц делает ИИ. Ответы ИИ проверяются фильтрами, читатель может переключиться на оригинал.</div>
+ </div>
+</section>
+
+<section class="v" id="library"><div class="concept">КОНЦЕПТ</div>
+ <div class="top"><b>STEAM</b><span>МАГАЗИН</span><span class="on">БИБЛИОТЕКА</span><span>СООБЩЕСТВО</span></div>
+ <div class="lib">
+  <div class="list"><h4>ИЗБРАННОЕ</h4><div class="g on"><i></i>Парақ: книжный кликер</div><h4>ВСЕ (6)</h4>
+   <div class="g"><i></i>Игра А</div><div class="g"><i></i>Игра Б</div><div class="g"><i></i>Игра В</div><div class="g"><i></i>Игра Г</div><div class="g"><i></i>Игра Д</div></div>
+  <div>
+   <div class="art hero" id="cap3"></div>
+   <div class="libbar"><span class="play">▶ ИГРАТЬ</span><div class="stat"><small>Вы играли</small><b>12,4 ч</b></div><div class="stat"><small>Достижения</small><b>18 / 40</b></div><div class="stat"><small>Прочитано книг</small><b>7</b></div><div class="stat"><small>Мастерская</small><b>3 подписки</b></div></div>
+   <div class="ingame">
+    <div class="ig-left"><div class="clickbook"></div><div class="count">12 450</div><small>страниц · 31 стр./сек</small></div>
+    <div class="ig-right"><h5>Читальный зал · Абай Құнанбайұлы</h5><h3>Қара сөздер. Бірінші сөз</h3>
+     <p>Бұл жасқа келгенше жақсы өткіздік пе, жаман өткіздік пе, әйтеуір бірталай өмірімізді өткіздік: алыстық, жұлыстық, айтыстық, тартыстық — әуре-сарсаңды көп көрдік…</p>
+     <div class="tr"><i>Оригинал</i><span>Перевод: русский · English · кыргызча</span></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="v" id="workshop"><div class="concept">КОНЦЕПТ</div>
+ <div class="top"><b>STEAM</b><span>МАГАЗИН</span><span>БИБЛИОТЕКА</span><span class="on">СООБЩЕСТВО</span></div>
+ <div class="page" style="padding:0">
+  <div class="art ws-head" id="cap4"><svg width="64" height="64"><use href="#q"/></svg><div><h2>Мастерская «Парақ»</h2><p>Книги, манга и переводы от авторов — подпишитесь, и они появятся в игре</p></div></div>
+  <div class="ws-tabs"><span class="on">Книги</span><span>Манга</span><span>Переводы</span><span>Обложки и темы</span></div>
+  <div class="ws-grid">
+   <div class="item"><div class="cv" style="background:linear-gradient(160deg,#1f5f4a,#0c2b22)"><div><small>РАССКАЗ</small>Тихий робот</div></div><div class="meta"><b>Команда «Оқу»</b><span class="stars">★★★★★</span><span class="sub">+ Подписаться</span></div></div>
+   <div class="item"><div class="cv" style="background:linear-gradient(160deg,#3d3d3d,#111)"><div><small>МАНГА · 図書館の猫</small>Кот из библиотеки</div></div><div class="meta"><b>Команда «Оқу»</b><span class="stars">★★★★★</span><span class="sub">+ Подписаться</span></div></div>
+   <div class="item"><div class="cv" style="background:linear-gradient(160deg,#7a2e2e,#2b0f0f)"><div><small>СТИХИ</small>Степные строки</div></div><div class="meta"><b>Автор: студент КУ</b><span class="stars">★★★★☆</span><span class="sub">+ Подписаться</span></div></div>
+   <div class="item"><div class="cv" style="background:linear-gradient(160deg,#c8902e,#5c3a10)"><div><small>ПЕРЕВОД · ENGLISH</small>Қара сөздер</div></div><div class="meta"><b>Перевод сообщества</b><span class="stars">★★★★☆</span><span class="sub">+ Подписаться</span></div></div>
+  </div>
+  <div class="rules">Правила Мастерской: только свои произведения или общественное достояние. На чужое — кнопка «Пожаловаться», Valve удаляет по жалобе правообладателя.</div>
+ </div>
+</section>
+
+<script>
+// Рисунок «капсулы»: полка с корешками, книга для кликов и логотип.
+const COL = ["#1f5f4a","#0f4c81","#7a2e2e","#c8902e","#3d6b5a","#5a3e7a","#8a5a35","#b0532c"];
+function capsule(el, big) {
+  const h = el.clientHeight, w = el.clientWidth;
+  const shelves = big ? [h * .36, h * .74] : [h * .62];
+  let html = "";
+  shelves.forEach((y, k) => {
+    let spines = "";
+    for (let i = 0; i < Math.floor(w / 26); i++) {
+      const hh = 40 + ((i * 37 + k * 11) % 34) * (big ? 1.4 : .9);
+      spines += `<i style="width:${16 + (i * 7) % 12}px;height:${hh}px;background:${COL[(i + k * 3) % COL.length]}"></i>`;
+    }
+    html += `<div class="spines" style="top:${y - 120}px;height:120px">${spines}</div><div class="shelf" style="top:${y}px"></div>`;
+  });
+  const s = big ? 1 : .6;
+  html += `<div class="clickbook" style="right:${big ? 90 : 30}px;top:${h * .18}px;transform:scale(${s}) rotate(-8deg)"></div>`;
+  html += `<div class="logo" style="left:${big ? 40 : 18}px;top:${big ? h * .44 : h * .2}px;font-size:${big ? 64 : 34}px"><svg width="${big ? 90 : 48}" height="${big ? 90 : 48}"><use href="#q"/></svg><div>Парақ<small>КНИЖНЫЙ КЛИКЕР</small></div></div>`;
+  el.innerHTML = html;
+}
+["cap1", "cap3"].forEach((id) => capsule(document.getElementById(id), true));
+["cap2"].forEach((id) => capsule(document.getElementById(id), false));
+const v = location.hash.slice(1) || "store";
+document.body.dataset.v = v;
+document.querySelectorAll(".v").forEach((x) => { if (x.style.display !== "none") {} });
+// После показа нужной секции перерисовать её капсулы (у скрытых нулевой размер).
+["cap1", "cap3"].forEach((id) => capsule(document.getElementById(id), true));
+capsule(document.getElementById("cap2"), false);
+</script>
+</body></html>
