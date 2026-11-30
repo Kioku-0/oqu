@@ -332,6 +332,22 @@ class TrailerIn(BaseModel):
     scenes: list[TrailerScene] = Field(..., min_length=3, max_length=8)
 
 
+class FeedSignalIn(BaseModel):
+    signal: str = Field(..., pattern="^(like|unlike|open|skip)$",
+                        examples=["like"])
+
+
+class TrailerDraftIn(BaseModel):
+    """Трейлер для книги, которой ещё нет на сайте (редактор до
+    публикации): ИИ пишет подписи и рисует сцены по этим данным."""
+    title: str = Field(..., min_length=1, max_length=300)
+    author: str = Field("", max_length=200)
+    genre: str = Field("", max_length=60)
+    description: str = Field("", max_length=5000)
+    language: str = Field("ru", pattern=_LANG_PATTERN)
+    text: str = Field("", max_length=60_000)
+
+
 class TrailerOut(BaseModel):
     scenes: list[TrailerScene]
     source: str

@@ -731,5 +731,19 @@
   "media.next_chunk": "Next {n}",
   "media.chunk_range": "Pages {a}–{b} of {n}",
   "about.new_reader": "Manga reader: page by page (tap right or left) or a feed of 5 pages, data saver, bookmarks. “Translate these” translates the 5 pages on screen, “Redo” — if the AI missed something.",
-  "news.auto_tr": "Write in any language — the AI will translate the post into the others in a few seconds."
+  "news.auto_tr": "Write in any language — the AI will translate the post into the others in a few seconds.",
+  "media.feed_for_you": "For you",
+  "media.feed_popular": "Popular",
+  "media.because": "Because you read «{t}»",
+  "media.like": "Like",
+  "media.to_shelf": "To shelf",
+  "media.comments": "Reviews",
+  "media.share": "Share",
+  "media.shelved": "Added to “Want to read”",
+  "media.link_copied": "Link copied",
+  "media.draft_hint": "Press “Generate with AI”: a free AI writes spoiler-free captions and draws the animation. The trailer is saved with the book when you publish.",
+  "media.draft_empty": "No trailer yet. Fill in the title and description (or text) and press the button.",
+  "media.draft_note": "The AI reads the title, description and the start of the text. You can edit captions right here.",
+  "media.draft_need_title": "Enter the book title first",
+  "media.draft_done": "Trailer ready — it will be saved when you publish"
 }

@@ -809,6 +809,72 @@ DEMO_EXTRA = ("Как стать амбассадором ИИ", "Халық-с�
               "Основы Python: от переменной до REST API")
 
 
+# Демо-манга: папка в app/demo, описание и сцены трейлера. Глава 1 идёт с
+# готовыми переводами ru/kk/en, у главы 2 переводов нет — её на защите
+# переводит ИИ прямо на сайте (tools/make_manga2.py).
+DEMO_MANGA = (
+    ("manga",
+     "Короткая демо-манга команды «Оқу» (оригинал на японском: «{orig}»). "
+     "Школьница Ая находит в библиотеке книгу, которой там не было, и "
+     "говорящего кота. Выберите язык перевода, чтобы прочитать на своём "
+     "языке.",
+     [("books", "После уроков Ая находит в библиотеке книгу, которой там "
+                "никогда не было."),
+      ("rabbit", "А на полке сидит кот в очках. И он знает её имя."),
+      ("rider", "Одна страница — и вокруг степь, ветер и всадник."),
+      ("space", "Оригинал на японском. Перевод — в один клик. Листайте!")]),
+    ("manga2",
+     "Продолжение демо-манги «Оқу» (оригинал на японском: «{orig}»). Ая и "
+     "кот попадают в степь, к всаднику из незаконченной истории. Перевода "
+     "здесь ещё нет — нажмите «Перевести эти», и ИИ переведёт страницы.",
+     [("yurt", "Степь, юрта на закате и всадник, который ждал читателя."),
+      ("rider", "«Эта история ещё не закончилась», — говорит он."),
+      ("books", "В книге — белые страницы. Их никто не дочитал."),
+      ("space", "Перевода пока нет: его сделает ИИ в один клик.")]),
+)
+
+
+def _add_demo_manga(db, author, folder_name: str, info: dict,
+                    description: str, captions) -> int:
+    """Добавить демо-мангу из app/demo/<folder_name>: страницы, лёгкие
+    копии, переводы (если есть в manga.json) и трейлер."""
+    manga_id = service.add_book(
+        db, "editor", info["title"], info["author"], year=2026,
+        genre="манга", language="ru", kind="manga",
+        description=description.format(orig=info["original_title"]),
+        cover_color="#3d3d3d", cover_pattern="dots",
+        tags=["манга", "перевод", DEMO_TAG], added_by=author["id"])
+    folder = os.path.join(os.path.dirname(DB_PATH), "uploads", "images")
+    os.makedirs(folder, exist_ok=True)
+    for page in info["pages"]:
+        name = secrets.token_hex(16) + ".png"
+        src = os.path.join(DEMO_DIR, folder_name, page["file"])
+        shutil.copyfile(src, os.path.join(folder, name))
+        with open(src, "rb") as fh:
+            raw = fh.read()
+        width = int.from_bytes(raw[16:20], "big")
+        height = int.from_bytes(raw[20:24], "big")
+        # Лёгкая копия для режима «Экономия трафика» (если есть Pillow).
+        lite_data, lite = imaging.make_lite(raw), None
+        if lite_data:
+            lite = secrets.token_hex(16) + ".jpg"
+            with open(os.path.join(folder, lite), "wb") as fh:
+                fh.write(lite_data)
+        pid = service.add_manga_page(db, "editor", manga_id, name, width,
+                                     height, lite_name=lite)
+        if not page["boxes"]:
+            continue
+        for lang in ("ru", "kk", "en"):
+            boxes = [{**{k: b[k] for k in ("x", "y", "w", "h", "src",
+                                           "shape")},
+                      "text": b[lang]} for b in page["boxes"]]
+            service.set_page_translation(db, pid, lang, boxes, "demo")
+    service.set_trailer(db, "owner", manga_id,
+                        [{"scene": s, "text": c} for s, c in captions],
+                        source="demo")
+    return manga_id
+
+
 def add_demo_media(db, author) -> dict:
     """Трейлеры демо-книг, демо-манга с переводами и тег «демо».
 
@@ -823,57 +889,18 @@ def add_demo_media(db, author) -> dict:
             service.set_trailer(db, "owner", bid, scenes, source="demo")
             done["trailers"] += 1
 
-    info = _demo_json(os.path.join("manga", "manga.json"))
-    manga_id = by_title.get(info["title"])
-    if manga_id is None:
-        manga_id = service.add_book(
-            db, "editor", info["title"], info["author"], year=2026,
-            genre="манга", language="ru", kind="manga",
-            description="Короткая демо-манга команды «Оқу» (оригинал на "
-                        "японском: «" + info["original_title"] + "»). "
-                        "Школьница Ая находит в библиотеке книгу, которой "
-                        "там не было, и говорящего кота. Выберите язык "
-                        "перевода, чтобы прочитать на своём языке.",
-            cover_color="#3d3d3d", cover_pattern="dots",
-            tags=["манга", "перевод", DEMO_TAG], added_by=author["id"])
-        folder = os.path.join(os.path.dirname(DB_PATH), "uploads", "images")
-        os.makedirs(folder, exist_ok=True)
-        for page in info["pages"]:
-            name = secrets.token_hex(16) + ".png"
-            src = os.path.join(DEMO_DIR, "manga", page["file"])
-            shutil.copyfile(src, os.path.join(folder, name))
-            with open(src, "rb") as fh:
-                raw = fh.read()
-            width = int.from_bytes(raw[16:20], "big")
-            height = int.from_bytes(raw[20:24], "big")
-            # Лёгкая копия для режима «Экономия трафика» (если есть Pillow).
-            lite_data, lite = imaging.make_lite(raw), None
-            if lite_data:
-                lite = secrets.token_hex(16) + ".jpg"
-                with open(os.path.join(folder, lite), "wb") as fh:
-                    fh.write(lite_data)
-            pid = service.add_manga_page(db, "editor", manga_id, name, width,
-                                         height, lite_name=lite)
-            for lang in ("ru", "kk", "en"):
-                boxes = [{**{k: b[k] for k in ("x", "y", "w", "h", "src",
-                                               "shape")},
-                          "text": b[lang]} for b in page["boxes"]]
-                service.set_page_translation(db, pid, lang, boxes, "demo")
-        captions = [
-            ("books", "После уроков Ая находит в библиотеке книгу, которой "
-                      "там никогда не было."),
-            ("rabbit", "А на полке сидит кот в очках. И он знает её имя."),
-            ("rider", "Одна страница — и вокруг степь, ветер и всадник."),
-            ("space", "Оригинал на японском. Перевод — в один клик. "
-                      "Листайте!"),
-        ]
-        service.set_trailer(db, "owner", manga_id,
-                            [{"scene": s, "text": c} for s, c in captions],
-                            source="demo")
+    titles = []
+    for folder_name, description, captions in DEMO_MANGA:
+        info = _demo_json(os.path.join(folder_name, "manga.json"))
+        titles.append(info["title"])
+        if info["title"] in by_title:
+            continue
+        manga_id = _add_demo_manga(db, author, folder_name, info,
+                                   description, captions)
         by_title[info["title"]] = manga_id
-        done["manga"] = 1
+        done["manga"] += 1
 
-    for title in [*_demo_json("trailers.json"), *DEMO_EXTRA, info["title"]]:
+    for title in [*_demo_json("trailers.json"), *DEMO_EXTRA, *titles]:
         bid = by_title.get(title)
         if bid and DEMO_TAG not in service.book_tags(db, bid):
             service.tag_book(db, bid, DEMO_TAG)

@@ -93,6 +93,65 @@ def test_delete_trailer_and_feed(db, author, book):
         service.get_trailer(db, book)
 
 
+def _feed_books(db, author):
+    """Три книги с трейлером: два фэнтези одного автора и детектив."""
+    ids = {}
+    for title, writer, genre in [("Дракон", "Толкин", "фэнтези"),
+                                 ("Кольцо", "Толкин", "фэнтези"),
+                                 ("Убийство", "Кристи", "детектив")]:
+        ids[title] = service.add_book(db, "author", title, writer,
+                                      genre=genre, content="текст",
+                                      added_by=author["id"])
+        service.set_trailer(db, author, ids[title], SCENES)
+    return ids
+
+
+def test_feed_recommends_by_what_you_read(db, author):
+    ids = _feed_books(db, author)
+    reader = _user(db, "reader1", "user")
+    service.set_shelf_status(db, reader["id"], ids["Дракон"], "read")
+    feed = service.trailer_feed(db, user_id=reader["id"], seed="x")["items"]
+    titles = [b["title"] for b in feed]
+    # Похожее на прочитанное — первым, с объяснением; прочитанное — в конце.
+    assert titles[0] == "Кольцо"
+    assert feed[0]["reason"] == "Дракон"
+    assert titles[-1] == "Дракон"
+
+
+def test_feed_likes_and_skips_change_order(db, author):
+    ids = _feed_books(db, author)
+    reader = _user(db, "reader1", "user")
+    service.feed_signal(db, reader["id"], ids["Убийство"], "like")
+    service.feed_signal(db, reader["id"], ids["Дракон"], "skip")
+    service.feed_signal(db, reader["id"], ids["Кольцо"], "skip")
+    feed = service.trailer_feed(db, user_id=reader["id"], seed="x")["items"]
+    assert feed[0]["title"] == "Убийство" and feed[0]["liked"]
+    service.feed_signal(db, reader["id"], ids["Убийство"], "unlike")
+    feed = service.trailer_feed(db, user_id=reader["id"], seed="x")["items"]
+    assert not any(b["liked"] for b in feed)
+    with pytest.raises(service.ValidationError):
+        service.feed_signal(db, reader["id"], ids["Дракон"], "love")
+
+
+def test_feed_pages_and_popular_mode(db, author):
+    _feed_books(db, author)
+    first = service.trailer_feed(db, page_size=2, seed="a")
+    second = service.trailer_feed(db, page=2, page_size=2, seed="a")
+    assert first["total"] == 3 and first["pages"] == 2
+    ids = [b["id"] for b in first["items"] + second["items"]]
+    assert len(set(ids)) == 3                      # без повторов
+    popular = service.trailer_feed(db, mode="popular")["items"]
+    assert all(b["reason"] == "" for b in popular)
+
+
+def test_trailer_draft_schema():
+    from app.schemas import TrailerDraftIn
+    d = TrailerDraftIn(title="Новая книга", description="о драконах")
+    assert d.language == "ru" and d.text == ""
+    with pytest.raises(ValueError):
+        TrailerDraftIn(title="")
+
+
 # --- Манга -------------------------------------------------------------------
 def test_kind_is_validated(db):
     with pytest.raises(service.ValidationError):
@@ -228,17 +287,21 @@ def test_demo_media_added_once(db, tmp_path, monkeypatch):
     editor = _user(db, "editor1", "editor")
     service.add_book(db, "editor", "Капитанская дочка", "Пушкин")
     first = seed.add_demo_media(db, editor)
-    assert first["manga"] == 1 and first["trailers"] == 1
-    manga_id = db.execute("SELECT id FROM books WHERE kind = 'manga'"
-                          ).fetchone()[0]
+    assert first["manga"] == 2 and first["trailers"] == 1
+    manga_id, chapter2 = [r[0] for r in db.execute(
+        "SELECT id FROM books WHERE kind = 'manga' ORDER BY id")]
     pages = service.list_manga_pages(db, manga_id)
     assert len(pages) == 4 and all(p["langs"] == ["en", "kk", "ru"]
                                    for p in pages)
+    # Глава 2 — без перевода: её на защите переводит ИИ.
+    pages2 = service.list_manga_pages(db, chapter2)
+    assert len(pages2) == 4 and all(p["langs"] == [] for p in pages2)
     files = os.listdir(tmp_path / "uploads" / "images")
-    # 4 страницы + их лёгкие копии (если стоит Pillow).
-    assert len([f for f in files if f.endswith(".png")]) == 4
-    assert len(files) in (4, 8)
+    # 8 страниц + их лёгкие копии (если стоит Pillow).
+    assert len([f for f in files if f.endswith(".png")]) == 8
+    assert len(files) in (8, 16)
     assert seed.DEMO_TAG in service.book_tags(db, manga_id)
+    assert seed.DEMO_TAG in service.book_tags(db, chapter2)
     assert seed.add_demo_media(db, editor) == {"trailers": 0, "manga": 0,
                                                "tagged": 0}
 

@@ -15,7 +15,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 import sqlite3
 import time
@@ -1872,19 +1874,126 @@ def get_trailer(db: sqlite3.Connection, book_id: int) -> dict:
     return json.loads(book["trailer"])
 
 
+FEED_SIGNALS = ("like", "unlike", "open", "skip")
+
+
+def feed_signal(db: sqlite3.Connection, user_id: int, book_id: int,
+                signal: str) -> None:
+    """Запомнить реакцию на трейлер в ленте: лайк, открыл книгу, пролистал
+    за пару секунд. Из этого лента учится, что показывать дальше."""
+    if signal not in FEED_SIGNALS:
+        raise ValidationError("Неизвестный сигнал ленты")
+    get_book(db, book_id)
+    if signal == "unlike":
+        db.execute("DELETE FROM feed_signals WHERE user_id = ? AND "
+                   "book_id = ? AND signal = 'like'", (user_id, book_id))
+    else:
+        db.execute("INSERT OR REPLACE INTO feed_signals(user_id, book_id, "
+                   "signal, created_at) VALUES (?, ?, ?, ?)",
+                   (user_id, book_id, signal, _now_str()))
+    db.commit()
+
+
+def _interest_profile(db: sqlite3.Connection, user_id: int):
+    """Интересы читателя: книга → вес. Прочитанное, оценённое на 4–5,
+    лайки и открытые из ленты книги — плюс; брошенное, низкие оценки и
+    быстро пролистанные трейлеры — минус."""
+    weights: dict[int, float] = {}
+
+    def add(book_id: int, w: float) -> None:
+        weights[book_id] = weights.get(book_id, 0.0) + w
+    for r in db.execute("SELECT book_id, status FROM shelf WHERE user_id = ?",
+                        (user_id,)):
+        add(r["book_id"], {"read": 3, "reading": 3, "want": 2,
+                           "dropped": -2}[r["status"]])
+    for r in db.execute("SELECT book_id FROM reading_progress "
+                        "WHERE user_id = ? AND position > 0", (user_id,)):
+        add(r["book_id"], 1)
+    for r in db.execute("SELECT book_id, value FROM ratings "
+                        "WHERE user_id = ?", (user_id,)):
+        add(r["book_id"], (r["value"] - 3) * 1.5)
+    for r in db.execute("SELECT book_id, signal FROM feed_signals "
+                        "WHERE user_id = ?", (user_id,)):
+        add(r["book_id"], {"like": 3, "open": 2, "skip": -1}[r["signal"]])
+    return weights
+
+
+def _book_features(db: sqlite3.Connection) -> dict[int, dict[str, Any]]:
+    feats: dict[int, dict[str, Any]] = {}
+    for r in db.execute("SELECT id, title, author, genre, kind FROM books"):
+        feats[r["id"]] = {"title": r["title"], "author": r["author"],
+                          "genre": r["genre"].lower(), "kind": r["kind"],
+                          "tags": set()}
+    for r in db.execute("SELECT bt.book_id, t.name FROM book_tags bt "
+                        "JOIN tags t ON t.id = bt.tag_id"):
+        if r["book_id"] in feats and r["name"] != "демо":
+            feats[r["book_id"]]["tags"].add(r["name"])
+    return feats
+
+
 def trailer_feed(db: sqlite3.Connection, *, page: int = 1,
-                 page_size: int = 10) -> dict[str, Any]:
-    """Лента трейлеров («книжный TikTok»): книги с трейлером, сначала
-    популярные. Каждый элемент — карточка книги + её сцены."""
-    result = _paginate(
-        db, f"SELECT {_LIST_COLUMNS}, b.trailer FROM books b "
-            "WHERE b.trailer <> '' ORDER BY reads DESC, b.id DESC",
-        "SELECT COUNT(*) FROM books b WHERE b.trailer <> ''", [], page,
-        page_size)
-    for item in result["items"]:
+                 page_size: int = 10, user_id: Optional[int] = None,
+                 mode: str = "for_you", seed: str = "") -> dict[str, Any]:
+    """Лента трейлеров («книжный TikTok»). Каждый элемент — карточка книги,
+    её сцены и ``reason`` — почему лента её показывает.
+
+    ``for_you`` — рекомендации: похожие жанры, теги, авторы и тип издания
+    на то, что человек читает и лайкает, плюс популярность и немного
+    случайности (``seed`` — номер сеанса ленты, чтобы порядок не прыгал
+    при подгрузке). Прочитанное и брошенное уходит в конец. ``popular`` —
+    просто по числу прочтений."""
+    rows = [dict(r) for r in db.execute(
+        f"SELECT {_LIST_COLUMNS}, b.trailer FROM books b "
+        "WHERE b.trailer <> ''")]
+    feats = _book_features(db)
+    profile = _interest_profile(db, user_id) if user_id else {}
+    liked = {r["book_id"] for r in db.execute(
+        "SELECT book_id FROM feed_signals WHERE user_id = ? AND "
+        "signal = 'like'", (user_id or 0,))}
+    done = {r["book_id"] for r in db.execute(
+        "SELECT book_id FROM shelf WHERE user_id = ? AND status IN "
+        "('read', 'dropped')", (user_id or 0,))}
+    def noise(book_id: int) -> float:
+        h = hashlib.sha1(f"{seed}:{user_id}:{book_id}".encode()).digest()
+        return h[0] / 255.0
+    for item in rows:
+        bid = item["id"]
+        f = feats.get(bid, {})
+        score, reason, best = math.log1p(item["reads"] or 0), None, 0.0
+        if mode == "for_you":
+            for src, w in profile.items():
+                if src == bid or w <= 0 or src not in feats:
+                    continue
+                g = feats[src]
+                sim = (3 * (f.get("genre") == g["genre"] != "")
+                       + 4 * (f.get("author") == g["author"])
+                       + 2 * (f.get("kind") == g["kind"] == "manga")
+                       + len(f.get("tags", set()) & g["tags"]))
+                if sim:
+                    score += sim * w * 0.4
+                    if sim * w > best:
+                        best, reason = sim * w, g["title"]
+            for src, w in profile.items():
+                if w < 0 and src in feats and src != bid and \
+                        feats[src]["genre"] == f.get("genre"):
+                    score += w * 0.5
+            score += noise(bid) * 2.5
+            if bid in done:
+                score -= 100
         item["is_paid"] = is_paid_now(item)
         item["trailer"] = json.loads(item["trailer"])
-    return result
+        item["liked"] = bid in liked
+        item["reason"] = reason or ""
+        item["_score"] = score
+    rows.sort(key=lambda x: (-x["_score"], -x["id"]))
+    page, page_size = _clamp_page(page, page_size)
+    total = len(rows)
+    items = rows[(page - 1) * page_size: page * page_size]
+    for item in items:
+        item.pop("_score", None)
+    return {"items": items, "total": total, "page": page,
+            "page_size": page_size,
+            "pages": max(1, -(-total // page_size))}
 
 
 # ---------------------------------------------------------------------------

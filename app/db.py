@@ -227,6 +227,15 @@ CREATE TABLE IF NOT EXISTS page_translations (
     PRIMARY KEY (page_id, lang)
 );
 
+-- Реакции на трейлеры в ленте: по ним лента подбирает рекомендации -------
+CREATE TABLE IF NOT EXISTS feed_signals (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id    INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    signal     TEXT    NOT NULL CHECK (signal IN ('like', 'open', 'skip')),
+    created_at TEXT    NOT NULL,
+    PRIMARY KEY (user_id, book_id, signal)
+);
+
 -- Новости на главной: обновления сайта, конкурсы, марафоны, события ---------
 CREATE TABLE IF NOT EXISTS news (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

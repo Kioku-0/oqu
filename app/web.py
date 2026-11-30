@@ -919,11 +919,32 @@ def game_top(db: sqlite3.Connection = Depends(get_db)):
 # Трейлеры книг: анимированная «книга-история» при открытии + лента
 # ===========================================================================
 @app.get("/api/trailers", tags=["Трейлеры"],
-         summary="Лента трейлеров (книжный TikTok), пагинация")
+         summary="Лента трейлеров (книжный TikTok), пагинация",
+         description="mode=for_you — рекомендации по тому, что читатель "
+                     "читает, оценивает и лайкает (у каждого элемента "
+                     "reason — «потому что вы читали …»); popular — по "
+                     "числу прочтений. seed — номер сеанса ленты.")
 def trailers_feed(page: int = Query(1, ge=1),
                   page_size: int = Query(10, ge=1, le=30),
+                  mode: str = Query("for_you", pattern="^(for_you|popular)$"),
+                  seed: str = Query("", max_length=32),
+                  user: Optional[sqlite3.Row] = Depends(get_current_user),
                   db: sqlite3.Connection = Depends(get_db)):
-    return service.trailer_feed(db, page=page, page_size=page_size)
+    return service.trailer_feed(db, page=page, page_size=page_size,
+                                user_id=user["id"] if user else None,
+                                mode=mode, seed=seed)
+
+
+@app.post("/api/trailers/{book_id}/signal", response_model=schemas.Message,
+          tags=["Трейлеры"], summary="Реакция на трейлер в ленте",
+          description="like / unlike / open (открыл книгу) / skip "
+                      "(пролистал за пару секунд) — так лента узнаёт "
+                      "вкусы читателя.")
+def trailers_signal(book_id: int, data: schemas.FeedSignalIn,
+                    user: sqlite3.Row = Depends(require_user),
+                    db: sqlite3.Connection = Depends(get_db)):
+    service.feed_signal(db, user["id"], book_id, data.signal)
+    return {"detail": "Учтено"}
 
 
 @app.get("/api/books/{book_id}/trailer", response_model=schemas.TrailerOut,
@@ -1058,6 +1079,56 @@ def draw_trailer(book_id: int, request: Request,
                  user: sqlite3.Row = Depends(require_user),
                  db: sqlite3.Connection = Depends(get_db)):
     return _start_trailer_job(book_id, request, user, db, "draw")
+
+
+# Черновик трейлера для книги, которую ещё не опубликовали: автор нажимает
+# «Сгенерировать ИИ» прямо в форме добавления книги, а при публикации
+# готовые сцены сохраняются вместе с книгой. Один черновик на человека.
+_draft_jobs: dict[int, dict] = {}
+
+
+def _run_draft_job(user_id: int, book: dict, text: str) -> None:
+    try:
+        scenes = service.clean_trailer(
+            ai.generate_drawn_trailer(book, text))
+        state = {"state": "done", "scenes": scenes}
+    except service.ServiceError as exc:
+        state = {"state": "error", "error": str(exc)}
+    except Exception:                       # noqa: BLE001
+        logger.exception("Черновик трейлера пользователя #%d", user_id)
+        state = {"state": "error", "error": "Внутренняя ошибка сервера"}
+    with _jobs_lock:
+        _draft_jobs[user_id] = {**state, "finished": time.time()}
+
+
+@app.post("/api/trailer/draft", status_code=202, tags=["Трейлеры"],
+          summary="ИИ делает трейлер для ещё не опубликованной книги",
+          description="Работа идёт в фоне 20–60 секунд; результат — "
+                      "GET /api/trailer/draft. При публикации книги сцены "
+                      "сохраняются через PUT /api/books/{id}/trailer.")
+def trailer_draft(data: schemas.TrailerDraftIn, request: Request,
+                  user: sqlite3.Row = Depends(require_perm("book.add"))):
+    if not ai.is_configured():
+        raise service.AIUnavailableError(
+            "ИИ не настроен: на сервере не задан GEMINI_API_KEY")
+    with _jobs_lock:
+        job = _draft_jobs.get(user["id"])
+        if job and job["state"] == "working":
+            return job
+        _check_ai_rate(user)
+        job = {"state": "working", "started": time.time()}
+        _draft_jobs[user["id"]] = job
+    book = data.model_dump(exclude={"text"})
+    threading.Thread(target=_run_draft_job, daemon=True,
+                     args=(user["id"], book, data.text)).start()
+    return job
+
+
+@app.get("/api/trailer/draft", tags=["Трейлеры"],
+         summary="Состояние черновика трейлера (и сцены, когда готово)")
+def trailer_draft_state(user: sqlite3.Row = Depends(require_perm("book.add"))):
+    with _jobs_lock:
+        return _draft_jobs.get(user["id"], {"state": "none"})
 
 
 @app.get("/api/books/{book_id}/trailer/job", tags=["Трейлеры"],

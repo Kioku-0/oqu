@@ -239,49 +239,129 @@ function bookPageHooks(b, force = false) {
 /* ======================================================================
    Лента трейлеров — «книжный TikTok»
    ====================================================================== */
-route(/^\/trailers$/, async (view) => {
+// Как в TikTok: на экране один трейлер во всю высоту, листаешь — следующий
+// встаёт на место (scroll-snap). Порядок «Для вас» сервер подбирает по
+// тому, что человек читает, оценивает и лайкает; «Популярное» — по
+// числу прочтений. Лайк, «Читать» и быстрый пропуск — сигналы для ленты.
+route(/^\/trailers$/, async (view, _m, params) => {
     setTitle(t("media.feed"));
-    view.classList.add("wide");
-    view.innerHTML = `<div class="feed-head"><div><h1>${esc(t("media.feed"))}</h1><p class="muted">${esc(t("media.feed_lead"))}</p></div></div>
-        <div class="feed" id="feed"></div><div id="feed-more"></div>`;
+    view.classList.add("wide", "tt-view");
+    document.body.classList.add("tt-mode");
+    let mode = params.get("mode") === "popular" ? "popular" : store.get("feed.mode", "for_you");
+    const seed = Math.random().toString(36).slice(2, 10);   // сеанс ленты
+    const u = Oqu.state.user;
+    view.innerHTML = `<div class="tt-wrap">
+        <div class="tt-tabs" role="tablist">
+          <button role="tab" data-mode="for_you">${esc(t("media.feed_for_you"))}</button>
+          <button role="tab" data-mode="popular">${esc(t("media.feed_popular"))}</button></div>
+        <div class="tt-feed" id="feed" tabindex="0" aria-label="${esc(t("media.feed"))}"></div></div>`;
     const feed = $("#feed");
+    // Лента занимает экран от шапки до нижнего меню (на телефоне).
+    const fit = () => {
+        const top = feed.getBoundingClientRect().top + window.scrollY;
+        const bottom = $("#tabbar")?.offsetHeight || 0;
+        feed.style.height = `calc(100dvh - ${Math.round(top)}px - ${bottom}px)`;
+    };
     const players = new Map();
-    let page = 1, pages = 1, loading = false;
+    let page = 1, pages = 1, loading = false, active = null, activeSince = 0;
+    const signal = (b, s) => { if (u) api(`/api/trailers/${b.id}/signal`, { method: "POST", body: { signal: s } }).catch(() => {}); };
     const io = new IntersectionObserver((entries) => {
         for (const e of entries) {
-            const p = players.get(e.target);
-            if (!p) continue;
-            if (e.isIntersecting && e.intersectionRatio > 0.6) p.play(); else p.pause();
+            const it = players.get(e.target);
+            if (!it) continue;
+            if (e.isIntersecting && e.intersectionRatio > 0.65) {
+                if (active && active !== e.target) leave(active);
+                active = e.target; activeSince = Date.now();
+                it.player.play();
+                if (e.target === feed.lastElementChild) load().catch(() => {});
+            } else it.player.pause();
         }
-    }, { threshold: [0, 0.6, 1] });
+    }, { root: feed, threshold: [0, 0.65, 1] });
+    // Пролистал трейлер быстрее чем за 2,5 с — значит, не зацепило.
+    function leave(el) {
+        const it = players.get(el);
+        if (it && !it.opened && Date.now() - activeSince < 2500 && !it.skipped) { it.skipped = true; signal(it.b, "skip"); }
+    }
+    const readHref = (b) => `#/${b.kind === "manga" || b.has_text || !b.has_file ? "read" : "book"}/${b.id}`;
+    function item(b) {
+        const el = document.createElement("article");
+        el.className = "tt-item";
+        el.innerHTML = `<div class="tt-player"></div>
+          <div class="tt-info">
+            ${b.reason ? `<span class="tt-reason">${icon("spark", "i-sm")}${esc(t("media.because", { t: b.reason }))}</span>` : ""}
+            <h2><a href="#/book/${b.id}">${esc(b.title)}</a></h2>
+            <div class="tt-meta">${esc(b.author)} · ${esc(t(b.kind === "manga" ? "media.kind_manga" : "media.kind_book"))}${b.genre ? " · " + esc(Oqu.genreName(b.genre)) : ""}</div>
+            <a class="btn primary tt-read" href="${readHref(b)}">${icon("book")}${esc(t(b.kind === "manga" ? "media.read_manga" : "media.read_now"))}</a></div>
+          <div class="tt-rail">
+            <button class="tt-act" data-act="like" aria-pressed="${!!b.liked}" aria-label="${esc(t("media.like"))}">${icon("heart")}<span>${esc(t("media.like"))}</span></button>
+            <button class="tt-act" data-act="shelf" aria-label="${esc(t("media.to_shelf"))}">${icon("bookmark")}<span>${esc(t("media.to_shelf"))}</span></button>
+            <a class="tt-act" href="#/book/${b.id}" aria-label="${esc(t("media.comments"))}">${icon("chat")}<span>${fmtNum(b.rating_count || 0)}</span></a>
+            <button class="tt-act" data-act="share" aria-label="${esc(t("media.share"))}">${icon("share")}<span>${esc(t("media.share"))}</span></button></div>`;
+        const it = { b, player: new TrailerPlayer($(".tt-player", el), b, b.trailer.scenes, { loop: true }) };
+        players.set(el, it);
+        $(".tt-read", el).addEventListener("click", () => { it.opened = true; signal(b, "open"); });
+        $(".tt-player", el).addEventListener("click", (e) => { if (e.target.closest("[data-tr-read]")) { it.opened = true; signal(b, "open"); } });
+        $("[data-act=like]", el).addEventListener("click", (e) => {
+            if (!Oqu.requireLogin()) return;
+            const btn = e.currentTarget, on = btn.getAttribute("aria-pressed") !== "true";
+            btn.setAttribute("aria-pressed", String(on));
+            btn.classList.remove("pop"); void btn.offsetWidth; if (on) btn.classList.add("pop");
+            signal(b, on ? "like" : "unlike");
+        });
+        $("[data-act=shelf]", el).addEventListener("click", async (e) => {
+            if (!Oqu.requireLogin()) return;
+            try { await api(`/api/me/shelf/${b.id}`, { method: "PUT", body: { status: "want" } }); e.currentTarget.setAttribute("aria-pressed", "true"); toast(t("media.shelved"), "ok"); }
+            catch (err) { toastError(err); }
+        });
+        $("[data-act=share]", el).addEventListener("click", async () => {
+            const url = `${location.origin}/#/book/${b.id}?trailer=1`;
+            try { if (navigator.share) await navigator.share({ title: b.title, url }); else { await navigator.clipboard.writeText(url); toast(t("media.link_copied"), "ok"); } }
+            catch { /* отменили */ }
+        });
+        return el;
+    }
     async function load() {
         if (loading || page > pages) return;
         loading = true;
-        const d = await api(`/api/trailers?page=${page}&page_size=6`);
-        pages = d.pages; page += 1;
-        if (!d.items.length && page === 2) feed.innerHTML = emptyState("play", t("media.feed_empty"));
-        for (const b of d.items) {
-            const el = document.createElement("article");
-            el.className = "feed-item";
-            el.innerHTML = `<div class="feed-player"></div>
-              <div class="feed-info"><span class="badge">${esc(t(b.kind === "manga" ? "media.kind_manga" : "media.kind_book"))}</span>
-                <h2><a href="#/book/${b.id}">${esc(b.title)}</a></h2><div class="muted">${esc(b.author)}</div>
-                <p class="small muted">${esc(b.description).slice(0, 180)}</p>
-                <div class="btn-row"><a class="btn primary" href="#/${b.kind === "manga" || b.has_text || !b.has_file ? "read" : "book"}/${b.id}">${icon("book")}${esc(t(b.kind === "manga" ? "media.read_manga" : "media.read_now"))}</a>
-                <a class="btn" href="#/book/${b.id}">${esc(t("book.details"))}</a></div>
-                <div class="small muted">${icon("star", "i-sm")} ${b.rating ?? "—"} · ${esc(t("book.reads"))}: ${fmtNum(b.reads)}</div></div>`;
-            feed.appendChild(el);
-            const p = new TrailerPlayer($(".feed-player", el), b, b.trailer.scenes, { loop: true });
-            players.set(el, p);
-            io.observe(el);
-        }
-        loading = false;
+        try {
+            const d = await api(`/api/trailers?page=${page}&page_size=6&mode=${mode}&seed=${seed}`);
+            pages = d.pages; page += 1;
+            if (!d.items.length && page === 2) feed.innerHTML = emptyState("play", t("media.feed_empty"));
+            for (const b of d.items) { const el = item(b); feed.appendChild(el); io.observe(el); }
+        } finally { loading = false; }
     }
-    await load();
-    // Подгрузка следующих трейлеров, когда долистали до конца.
-    const more = new IntersectionObserver((e) => { if (e[0].isIntersecting) load().catch(() => {}); });
-    more.observe($("#feed-more"));
-    const stop = () => { players.forEach((p) => p.destroy()); io.disconnect(); more.disconnect(); window.removeEventListener("hashchange", stop); };
+    function reset() {
+        players.forEach((it) => it.player.destroy()); players.clear();
+        feed.innerHTML = ""; page = 1; pages = 1; active = null;
+        $$(".tt-tabs [data-mode]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.mode === mode)));
+        feed.scrollTop = 0;
+        return load();
+    }
+    $$(".tt-tabs [data-mode]").forEach((x) => x.addEventListener("click", () => {
+        if (mode === x.dataset.mode) return;
+        mode = x.dataset.mode; store.set("feed.mode", mode); reset();
+    }));
+    // Стрелки и пробел — следующий / предыдущий трейлер.
+    const onKey = (e) => {
+        if (e.target.closest("input, textarea, select")) return;
+        const step = { ArrowDown: 1, PageDown: 1, " ": 1, ArrowUp: -1, PageUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        feed.scrollBy({ top: step * feed.clientHeight, behavior: "smooth" });
+    };
+    document.addEventListener("keydown", onKey);
+    fit();
+    window.addEventListener("resize", fit);
+    await reset();
+    feed.focus({ preventScroll: true });
+    const stop = () => {
+        if (active) leave(active);
+        players.forEach((it) => it.player.destroy()); io.disconnect();
+        document.body.classList.remove("tt-mode");
+        document.removeEventListener("keydown", onKey);
+        window.removeEventListener("resize", fit);
+        window.removeEventListener("hashchange", stop);
+    };
     window.addEventListener("hashchange", stop);
 });
 
@@ -722,7 +802,15 @@ async function uploadMangaPdf(bookId, file, onStep = () => {}) {
 function editorHtml(book) {
     const head = (n, ic, title, hint) => `<header class="ed-step-head"><span class="ed-num ok">${n}</span>
         <div><h2>${icon(ic)} ${esc(t(title))}</h2><p class="muted small">${esc(t(hint))}</p></div></header>`;
-    if (!book) return `<section class="card ed-step ed-soon">${head(6, "play", "media.editor_title", "media.after_save")}</section>`;
+    // Новая книга: трейлер можно сделать ИИ ещё до публикации (черновик),
+    // он сохранится вместе с книгой.
+    if (!book) return `<section class="card ed-step" id="ed-trailer">${head(6, "play", "media.editor_title", "media.draft_hint")}
+        <div id="tr-rows"></div>
+        <div class="btn-row" style="margin-top:10px">
+          <button type="button" class="btn sm primary" id="tr-ai">${icon("spark")}${esc(t("media.ai_generate"))}</button>
+          <button type="button" class="btn sm" id="tr-preview" hidden>${icon("play")}${esc(t("media.preview"))}</button>
+          <button type="button" class="btn sm ghost" id="tr-del" hidden>${icon("trash")}${esc(t("common.delete"))}</button>
+        </div><small class="hint" id="tr-ai-note"></small></section>`;
     return `${book.kind === "manga" ? `<section class="card ed-step" id="ed-manga">${head(3, "image", "media.pages_title", "media.pages_hint")}
         <div class="mg-thumbs" id="mg-thumbs"></div>
         <label class="drop drop-big" data-drop>${icon("upload")}<b id="mg-up-name">${esc(t("media.pages_drop"))}</b><small class="muted">${esc(t("media.pages_formats"))}</small>
@@ -739,8 +827,62 @@ function editorHtml(book) {
         </div><small class="hint" id="tr-ai-note"></small></section>`;
 }
 
-async function bindEditor(book) {
-    if (!book) return;
+/* Черновик трейлера для ещё не опубликованной книги. ``form`` — форма
+   редактора: из неё берутся название, автор, описание и текст. */
+let draftScenes = [];
+const draftTrailer = () => draftScenes.filter((s) => s.text.trim());
+
+async function bindDraft(form) {
+    draftScenes = [];
+    const rows = $("#tr-rows");
+    const draw = () => {
+        rows.innerHTML = draftScenes.length ? `<div class="tr-draft">${draftScenes.map((s, i) => `<div class="tr-row" data-i="${i}">
+            <div class="tr-thumb">${sceneHtml(s)}</div>
+            <div class="tr-row-fields"><textarea class="textarea" maxlength="160" rows="2">${esc(s.text)}</textarea></div></div>`).join("")}</div>`
+            : `<p class="muted small">${esc(t("media.draft_empty"))}</p>`;
+        $$(".tr-row textarea", rows).forEach((x) => x.addEventListener("input", (e) => {
+            draftScenes[Number(e.target.closest(".tr-row").dataset.i)].text = e.target.value;
+        }));
+        $("#tr-preview").hidden = $("#tr-del").hidden = !draftScenes.length;
+    };
+    draw();
+    const fakeBook = () => ({ id: 0, title: form.title.value.trim() || "…", author: form.author.value.trim(),
+        cover_color: form.cover_color.value, cover_pattern: form.cover_pattern.value, kind: form.kind.value, has_text: true });
+    $("#tr-preview").addEventListener("click", () => openTrailer(fakeBook(), draftTrailer()));
+    $("#tr-del").addEventListener("click", () => { draftScenes = []; draw(); });
+    const aiOn = await api("/api/ai/status").then((s) => s.enabled).catch(() => false);
+    $("#tr-ai").disabled = !aiOn;
+    $("#tr-ai-note").textContent = aiOn ? t("media.draft_note") : t("media.ai_off");
+    $("#tr-ai").addEventListener("click", async () => {
+        const btn = $("#tr-ai");
+        if (!form.title.value.trim()) { toast(t("media.draft_need_title"), "error"); form.title.focus(); return; }
+        const label = btn.innerHTML;
+        btn.disabled = true; btn.classList.add("loading");
+        try {
+            await api("/api/trailer/draft", { method: "POST", body: {
+                title: form.title.value.trim(), author: form.author.value.trim(), genre: form.genre.value.trim(),
+                description: form.description.value.slice(0, 5000), language: form.language.value,
+                text: (form.content?.value || "").slice(0, 60000) } });
+            const started = Date.now();
+            let job = { state: "working" };
+            while (job.state === "working" && Date.now() - started < 6 * 60 * 1000) {
+                btn.innerHTML = `${icon("spark")}${esc(t("media.ai_working"))} ${Math.round((Date.now() - started) / 1000)} с`;
+                await new Promise((r) => setTimeout(r, 3000));
+                job = await api("/api/trailer/draft");
+            }
+            if (job.state === "error") throw new Oqu.ApiError(503, { detail: job.error, code: "ai" });
+            if (job.state !== "done") throw new Oqu.ApiError(503, { detail: t("media.ai_timeout"), code: "ai" });
+            draftScenes = job.scenes;
+            draw();
+            toast(t("media.draft_done"), "ok");
+            openTrailer(fakeBook(), draftTrailer());
+        } catch (e) { toastError(e); }
+        btn.disabled = false; btn.classList.remove("loading"); btn.innerHTML = label;
+    });
+}
+
+async function bindEditor(book, form) {
+    if (!book) return bindDraft(form);
     let scenes = [];
     if (book.has_trailer) scenes = (await api(`/api/books/${book.id}/trailer`).catch(() => ({ scenes: [] }))).scenes;
     if (!scenes.length) scenes = [{ scene: "books", text: "" }, { scene: "road", text: "" }, { scene: "space", text: "" }];
@@ -858,5 +1000,5 @@ async function bindEditor(book) {
     });
 }
 
-Oqu.media = { uploadMangaPdf, TrailerPlayer, openTrailer, bookPageHooks, openingAnimation, mangaReader, editorHtml, bindEditor, sceneSvg, SCENES };
+Oqu.media = { uploadMangaPdf, TrailerPlayer, openTrailer, bookPageHooks, openingAnimation, mangaReader, editorHtml, bindEditor, draftTrailer, sceneSvg, SCENES };
 })();

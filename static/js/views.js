@@ -40,6 +40,7 @@ const genreName = (g) => {
     const name = Oqu.state.t["genre." + g] || g;
     return name.charAt(0).toLocaleUpperCase(Oqu.state.lang) + name.slice(1);
 };
+Oqu.genreName = genreName;
 
 /* ======================================================================
    Главная
@@ -1355,7 +1356,7 @@ async function bookEditor(view, book, kindParam = null) {
         catch (err) { toastError(err); }
     });
     preview();
-    Oqu.media.bindEditor(book).catch(() => {});
+    Oqu.media.bindEditor(book, form).catch(() => {});
 
     // Книга или манга: у манги вместо текста и PDF — страницы-картинки.
     let newPages = [], newPdf = null;
@@ -1462,6 +1463,9 @@ async function bookEditor(view, book, kindParam = null) {
                 const res = await Oqu.media.uploadMangaPdf(saved.id, newPdf, (k, n) => { btn.textContent = t("media.pdf_progress", { k, n }); });
                 toast(t("media.pdf_done", { n: res.total }), "ok");
             }
+            // Трейлер, сделанный ИИ до публикации, сохраняем вместе с книгой.
+            const draft = isNew ? Oqu.media.draftTrailer() : [];
+            if (draft.length >= 3) await api(`/api/books/${saved.id}/trailer`, { method: "PUT", body: { scenes: draft } });
             toast(t(isNew ? "editor.created" : "common.saved"), "ok");
             // Манга без страниц — в редактор (догрузить), иначе на её страницу.
             location.hash = isNew && data.kind === "manga" && !newPages.length && !newPdf ? `#/books/${saved.id}/edit` : "#/book/" + saved.id;

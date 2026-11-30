@@ -1480,3 +1480,45 @@ img.tr-scene.tr-ai { object-fit: cover; background: #1c1b18; }
 .mg-portion-nav .mg-range { min-width: 9em; text-align: center; }
 .mg-chunk-row { padding-bottom: 18px; }
 @media (max-width: 520px) { .mg-portion-nav .btn span { font-size: .9em; } }
+
+/* ===== Лента трейлеров как TikTok: один трейлер на экран ===== */
+.tt-mode #footer { display: none; }
+.tt-view { padding-top: 8px !important; padding-bottom: 0 !important; }
+.tt-wrap { position: relative; max-width: 760px; margin: 0 auto; }
+.tt-tabs { position: absolute; top: 10px; left: 50%; translate: -50% 0; z-index: 3; display: flex; gap: 4px; padding: 4px;
+    border-radius: 999px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(6px); }
+.tt-tabs button { border: 0; background: none; color: #d9d3c4; font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.tt-tabs button[aria-selected="true"] { background: #f4efe2; color: #151412; }
+.tt-feed { height: calc(100dvh - 120px); overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain;
+    border-radius: 20px; background: #0f0e0d; scrollbar-width: none; outline: none; }
+.tt-feed::-webkit-scrollbar { display: none; }
+.tt-item { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; color: #f4efe2;
+    display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, #2f2b25, #121110 70%); }
+.tt-player { display: grid; place-items: center; padding: 44px 70px 150px 16px; width: 100%; height: 100%; box-sizing: border-box; }
+.tt-player .tr-book { width: min(330px, 70vw, calc((100dvh - 330px) * .7)); }
+.tt-item .tr-dots i { background: rgba(255, 255, 255, .25); }
+.tt-item .tr-dots i.on { background: #c8902e; }
+.tt-info { position: absolute; left: 18px; right: 86px; bottom: 18px; display: grid; gap: 6px; justify-items: start;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.tt-info h2 { margin: 0; font-size: clamp(20px, 3.2vw, 28px); line-height: 1.15; }
+.tt-info h2 a { color: inherit; }
+.tt-meta { color: #cfc8b8; font-size: 14px; }
+.tt-reason { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px;
+    background: rgba(200, 144, 46, .22); color: #ffd98a; text-shadow: none; }
+.tt-read { margin-top: 4px; }
+.tt-rail { position: absolute; right: 12px; bottom: 24px; display: grid; gap: 14px; }
+.tt-act { display: grid; justify-items: center; gap: 3px; width: 60px; border: 0; background: none; color: #f4efe2; cursor: pointer;
+    font: inherit; font-size: 11.5px; text-decoration: none; }
+.tt-act svg { width: 46px; height: 46px; padding: 11px; border-radius: 50%; background: rgba(255, 255, 255, .12); box-sizing: border-box;
+    transition: background .2s, color .2s, scale .2s; }
+.tt-act:hover svg { background: rgba(255, 255, 255, .22); }
+.tt-act[data-act="like"][aria-pressed="true"] svg { color: #ff4d6d; fill: #ff4d6d; background: rgba(255, 77, 109, .18); }
+.tt-act[data-act="shelf"][aria-pressed="true"] svg { color: #c8902e; fill: #c8902e; }
+.tt-act.pop svg { animation: tt-pop .45s ease-out; }
+@keyframes tt-pop { 40% { scale: 1.3; } }
+@media (max-width: 760px) {
+    .tt-view { padding-left: 0 !important; padding-right: 0 !important; }
+    .tt-feed { border-radius: 0; }
+    .tt-player { padding: 50px 64px 170px 12px; }
+}
+.tr-draft { display: grid; gap: 8px; }
