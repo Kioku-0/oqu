@@ -64,7 +64,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 
 /* ---------- Доска: сайт + слайды ---------- */
 .board { display: grid; grid-template-columns: var(--split) 8px 1fr; height: 100vh; height: 100dvh; }
-.board.no-site { grid-template-columns: 0 0 1fr; }
+.board.no-site { grid-template-columns: 1fr !important; }
 .board.no-site .site-pane, .board.no-site .divider { display: none; }
 .site-pane { position: relative; background: #fff; min-width: 0; }
 .site-pane iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -241,7 +241,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .site-pane .win iframe { position: static; flex: 1; width: 100%; height: auto; min-height: 0; }
 .divider { background: transparent; }
 /* Слайд с гифкой/макетами — на весь экран, сайт прячется */
-.board.slide-wide { grid-template-columns: 0 0 1fr; }
+.board.slide-wide { grid-template-columns: 1fr !important; }
 .board.slide-wide .site-pane, .board.slide-wide .divider { display: none; }
 
 /* Лист в клетку с красными полями */
