@@ -59,7 +59,6 @@ let state = { slide: 0, started: false, running: false, elapsed: 0, rev: -1 };
 let gotAt = performance.now();
 let shownSlide = -1;
 let mode = "board";       // board | remote
-let popup = null;         // сайт в отдельном окне (по кнопке «Окно»)
 
 const elapsedNow = () => state.elapsed + (state.running ? (performance.now() - gotAt) / 1000 : 0);
 const mmss = (sec) => {
@@ -227,7 +226,7 @@ async function resolveTarget(target) {
 async function openSite(target) {
     target = await resolveTarget(target);
     if (!target) return;
-    const frame = popup && !popup.closed ? popup : $("#site").contentWindow;
+    const frame = $("#site").contentWindow;
     try {
         if (target.startsWith("#") && frame.location.pathname === "/") {
             frame.location.hash = target;              // без перезагрузки сайта
@@ -281,15 +280,14 @@ function toggleSite(show) {
     const board = $("#board");
     const hide = show === undefined ? !board.classList.contains("no-site") : !show;
     board.classList.toggle("no-site", hide);
-    $("#b-site").classList.toggle("on", !hide);
-    local.set("site", !hide);
     fit();
 }
 
+// Кнопок «Сайт», «Окно», «Речь» больше нет (по просьбе Мұхана): сайт всегда
+// слева, речь — на телефоне. Клавиши H и N остались на всякий случай.
 function toggleNotes() {
     const n = $("#board-notes");
     n.hidden = !n.hidden;
-    $("#b-notes").classList.toggle("on", !n.hidden);
     fit();
 }
 
@@ -307,13 +305,6 @@ function bindBoard() {
     $("#b-next").onclick = () => send("next");
     $("#b-prev").onclick = () => send("prev");
     $("#b-pause").onclick = () => send(state.running ? "pause" : state.started ? "resume" : "start");
-    $("#b-site").onclick = () => toggleSite();
-    $("#b-notes").onclick = toggleNotes;
-    $("#b-popup").onclick = () => {
-        popup = window.open("/", "oqu-site");
-        toggleSite(false);
-        if (deck) setTimeout(() => openSite(deck.slides[state.slide].site), 800);
-    };
     $("#b-full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
     $("#start-go").onclick = () => send("start");
     document.addEventListener("keydown", (e) => {
@@ -330,7 +321,6 @@ function bindBoard() {
         else if (k === "f" || k === "F" || k === "а" || k === "А") $("#b-full").click();
     });
     initDivider();
-    if (local.get("site", true) === false) toggleSite(false); else $("#b-site").classList.add("on");
     // Первую страницу сайта откроет render() — ту, что нужна текущему слайду.
     window.addEventListener("resize", fit);
     fit();
